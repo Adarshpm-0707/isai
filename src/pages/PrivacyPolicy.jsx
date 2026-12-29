@@ -129,7 +129,7 @@ export default function PrivacyPolicy() {
                 href="https://isaitarang.com/privacy-policy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-[#DFC18A] hover:underline font-mono"
+                className="text-xs text-[#DFC18A] hover:underline font-sans"
               >
                 https://isaitarang.com/privacy-policy
               </a>
@@ -195,8 +195,8 @@ export default function PrivacyPolicy() {
               <p className="text-xs text-[#FDF8F4]">
                 <strong>Store Name:</strong> Isai Tarang Sarees
               </p>
-              <p className="text-xs text-[#DFC18A] font-mono">
-                <strong>Email:</strong> <a href="mailto:isaitarang9@gmail.com" className="hover:underline">isaitarang9@gmail.com</a>
+              <p className="text-xs text-[#DFC18A] font-sans">
+                <strong>Email:</strong> <a href="mailto:isaitarangind@gmail.com" className="hover:underline">isaitarangind@gmail.com</a>
               </p>
               <p className="text-xs text-[#C7B5A7]">
                 <strong>Website:</strong> <a href="https://isaitarang.com" target="_blank" rel="noopener noreferrer" className="hover:underline">https://isaitarang.com</a>

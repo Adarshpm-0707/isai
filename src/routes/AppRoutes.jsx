@@ -38,9 +38,11 @@ const ManageProducts = lazy(() => import('../pages/admin/ManageProducts'));
 const AddEditProduct = lazy(() => import('../pages/admin/AddEditProduct'));
 const ManageOrders = lazy(() => import('../pages/admin/ManageOrders'));
 const ManageCategories = lazy(() => import('../pages/admin/ManageCategories'));
+const ManageReviews = lazy(() => import('../pages/admin/ManageReviews'));
 const ManageCustomers = lazy(() => import('../pages/admin/ManageCustomers'));
 const ManageInventory = lazy(() => import('../pages/admin/ManageInventory'));
 const ProfitLoss = lazy(() => import('../pages/admin/ProfitLoss'));
+const DailyReport = lazy(() => import('../pages/admin/DailyReport'));
 const PaymentSettings = lazy(() => import('../pages/admin/PaymentSettings'));
 const ActivityLogs = lazy(() => import('../pages/admin/ActivityLogs'));
 
@@ -69,7 +71,9 @@ export default function AppRoutes() {
           <Route path="/admin/orders" element={<ManageOrders />} />
           <Route path="/admin/inventory" element={<ManageInventory />} />
           <Route path="/admin/profit-loss" element={<ProfitLoss />} />
+          <Route path="/admin/daily-report" element={<DailyReport />} />
           <Route path="/admin/categories" element={<ManageCategories />} />
+          <Route path="/admin/reviews" element={<ManageReviews />} />
           <Route path="/admin/payment-settings" element={<PaymentSettings />} />
           <Route path="/admin/activity-logs" element={<ActivityLogs />} />
         </Route>

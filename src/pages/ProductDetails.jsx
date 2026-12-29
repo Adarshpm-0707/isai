@@ -1,14 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ShoppingBag, ArrowLeft, Zap, Sparkles } from 'lucide-react';
+import { ShoppingBag, ArrowLeft } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import { useProductDetails } from '../hooks/useProductDetails';
 import ProductImageGallery from '../components/product/ProductImageGallery';
 import ProductBuyBox from '../components/product/ProductBuyBox';
 import ProductTabs from '../components/product/ProductTabs';
-import ProductCard from '../components/reusable/ProductCard';
-import ProductSectionHeader from '../components/reusable/ProductSectionHeader';
+import ShopProductCard from '../components/product/ShopProductCard';
 
 export default function ProductDetails() {
   const { user } = useAuth();
@@ -26,11 +24,10 @@ export default function ProductDetails() {
     userComment,
     setUserComment,
     submittingReview,
-    activeTab,
-    setActiveTab,
     handleAddToCart,
     handleBuyNow,
     handleSubmitReview,
+    colorVariants,
     relatedItems,
     images,
     displayPrice,
@@ -44,14 +41,21 @@ export default function ProductDetails() {
     SIZES,
   } = useProductDetails();
 
-  // Loading State
+  // Skeleton Loading State matching final 12-col layout
   if (localLoading && !product) {
     return (
-      <div className="min-h-screen bg-[#120B09] flex flex-col items-center justify-center gap-4">
-        <div className="w-12 h-12 rounded-full border-2 border-[#DFC18A]/30 border-t-[#DFC18A] animate-spin" />
-        <p className="font-serif text-sm text-[#DFC18A]/70 tracking-wider">
-          Loading Product...
-        </p>
+      <div className="min-h-screen bg-[#0E0705] text-[#FDF8F4]">
+        <div className="border-b border-[#241611] bg-[#120A07] h-12" />
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 animate-pulse">
+          <div className="lg:col-span-7 aspect-[4/5] rounded-xl bg-[#1A100C]" />
+          <div className="lg:col-span-5 space-y-5 pt-4">
+            <div className="h-3 w-28 rounded bg-[#241611]" />
+            <div className="h-10 w-4/5 rounded bg-[#241611]" />
+            <div className="h-8 w-36 rounded bg-[#241611]" />
+            <div className="h-14 w-full rounded-lg bg-[#1A100C]" />
+            <div className="h-12 w-full rounded-lg bg-[#241611]" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -59,19 +63,19 @@ export default function ProductDetails() {
   // Not Found State
   if (!product) {
     return (
-      <div className="min-h-screen bg-[#120B09] flex flex-col items-center justify-center gap-6 px-4">
+      <div className="min-h-screen bg-[#0E0705] flex flex-col items-center justify-center gap-6 px-4">
         <div className="text-center space-y-3">
-          <div className="w-16 h-16 rounded-full bg-[#1E130F] border border-[#35221B] flex items-center justify-center mx-auto">
-            <ShoppingBag className="w-7 h-7 text-[#DFC18A]/40" />
+          <div className="w-16 h-16 rounded-full bg-[#180F0C] border border-[#322019] flex items-center justify-center mx-auto">
+            <ShoppingBag className="w-7 h-7 text-[#DFC18A]/50" />
           </div>
-          <h2 className="font-serif text-2xl text-[#FDF8F4]">Product Not Found</h2>
-          <p className="text-sm text-[#8E7B6F]">
-            This product may have been removed or is unavailable.
+          <h2 className="hero-serif-heading text-3xl text-[#FDF8F4]">Saree Not Found</h2>
+          <p className="text-sm text-[#9A877A]">
+            This drape may have been removed or is currently unavailable.
           </p>
         </div>
         <Link
           to="/products"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#DFC18A]/40 text-[#DFC18A] text-xs font-semibold uppercase tracking-wider hover:bg-[#DFC18A]/10 transition-all"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#DFC18A] text-[#140B08] text-xs font-semibold uppercase tracking-[0.16em] hover:bg-[#F0D6A4] transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Collections
         </Link>
@@ -80,63 +84,81 @@ export default function ProductDetails() {
   }
 
   return (
-    <div className="min-h-screen bg-[#120B09] text-[#FDF8F4]">
-      {/* Breadcrumb Navigation */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-2">
-        <nav className="flex items-center gap-2 text-xs text-[#8E7B6F] flex-wrap">
-          <Link to="/" className="hover:text-[#DFC18A] transition-colors">
-            Home
+    <div className="min-h-screen bg-[#0E0705] text-[#FDF8F4] selection:bg-[#DFC18A] selection:text-[#120B09]">
+      {/* ── 1. MINIMAL BREADCRUMB BAR ── */}
+      <div className="border-b border-[#241611] bg-[#120A07]">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-3.5 flex items-center justify-between gap-4">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-2 text-[10.5px] sm:text-[11px] uppercase tracking-[0.2em] text-[#9A877A] min-w-0"
+          >
+            <Link to="/" className="hover:text-[#DFC18A] transition-colors shrink-0">
+              Home
+            </Link>
+            <span>/</span>
+            <Link to="/products" className="hover:text-[#DFC18A] transition-colors shrink-0">
+              Collections
+            </Link>
+            {product.category && (
+              <>
+                <span className="hidden sm:inline">/</span>
+                <Link
+                  to={`/products?category=${encodeURIComponent(product.category)}`}
+                  className="hidden sm:inline hover:text-[#DFC18A] transition-colors truncate max-w-[140px]"
+                >
+                  {product.category}
+                </Link>
+              </>
+            )}
+            <span>/</span>
+            <span className="text-[#FDF8F4] truncate max-w-[160px] sm:max-w-[260px]">
+              {product.name || 'Saree'}
+            </span>
+          </nav>
+
+          <Link
+            to="/products"
+            className="hidden sm:inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-[#DFC18A] hover:text-[#F4E7CC] transition-colors shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back</span>
           </Link>
-          <span>/</span>
-          <Link to="/products" className="hover:text-[#DFC18A] transition-colors">
-            Collections
-          </Link>
-          <span>/</span>
-          <span className="text-[#C7B5A7] truncate max-w-[200px] sm:max-w-xs">
-            {product.name || 'Product'}
-          </span>
-        </nav>
+        </div>
       </div>
 
-      {/* Main Content Showcase */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 pb-28 lg:pb-12">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14 xl:gap-16">
-          {/* Gallery Showcase */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
-          >
-            <ProductImageGallery images={images} />
-          </motion.div>
+      {/* ── 2. ASYMMETRIC GALLERY (7 COLS) + STICKY ATELIER BUY PANEL (5 COLS) ── */}
+      <main className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 pt-8 sm:pt-12 pb-28 lg:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-16 items-start">
+          <div className="lg:col-span-7">
+            <ProductImageGallery images={images} productName={product.name} />
+          </div>
 
-          {/* Pricing, Wishlist, Drape, and CTA buy box */}
-          <ProductBuyBox
-            product={product}
-            displayPrice={displayPrice}
-            originalPrice={originalPrice}
-            discountPct={discountPct}
-            avgRating={avgRating}
-            reviewCount={reviewCount}
-            inStock={inStock}
-            inWishlist={inWishlist}
-            wishlist={wishlist}
-            SIZES={SIZES}
-            selectedSize={selectedSize}
-            setSelectedSize={setSelectedSize}
-            qty={qty}
-            setQty={setQty}
-            handleAddToCart={handleAddToCart}
-            handleBuyNow={handleBuyNow}
-            addedToCart={addedToCart}
-          />
+          <div className="lg:col-span-5 lg:sticky lg:top-20">
+            <ProductBuyBox
+              product={product}
+              displayPrice={displayPrice}
+              originalPrice={originalPrice}
+              discountPct={discountPct}
+              avgRating={avgRating}
+              reviewCount={reviewCount}
+              inStock={inStock}
+              inWishlist={inWishlist}
+              wishlist={wishlist}
+              SIZES={SIZES}
+              selectedSize={selectedSize}
+              setSelectedSize={setSelectedSize}
+              qty={qty}
+              setQty={setQty}
+              handleAddToCart={handleAddToCart}
+              handleBuyNow={handleBuyNow}
+              addedToCart={addedToCart}
+              colorVariants={colorVariants}
+            />
+          </div>
         </div>
 
-        {/* Tabbed Specification & Reviews Section */}
+        {/* ── 3. OPEN EDITORIAL REVIEWS SECTION ── */}
         <ProductTabs
-          product={product}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
           reviewCount={reviewCount}
           avgRating={avgRating}
           reviews={reviews}
@@ -149,44 +171,55 @@ export default function ProductDetails() {
           handleSubmitReview={handleSubmitReview}
         />
 
-        {/* Related Products Section */}
+        {/* ── 4. RELATED SAREES (COMPACT EDITORIAL GRID) ── */}
         {relatedItems.length > 0 && (
-          <section className="mt-10 sm:mt-14 pt-10 sm:pt-14 border-t border-[#2A1B15] relative">
-            <ProductSectionHeader
-              badge="Curated Pairings • Matching Drapes"
-              badgeIcon={Sparkles}
-              title="Similar"
-              titleAccent="Sarees"
-              subtitle="Handcrafted sarees echoing complementary weaving traditions, color palettes, and celebratory grace."
-            />
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-5 lg:gap-6">
+          <section className="mt-16 sm:mt-24 pt-12 sm:pt-16 border-t border-[#241611]">
+            <div className="flex flex-col items-center text-center gap-2 mb-10">
+              <div className="flex items-center justify-center gap-3 sm:gap-4 w-full max-w-md">
+                <span className="flex-1 h-px bg-gradient-to-r from-transparent to-[#DFC18A]/55" />
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.26em] text-[#DFC18A]">
+                  Curated Pairings
+                </span>
+                <span className="flex-1 h-px bg-gradient-to-l from-transparent to-[#DFC18A]/55" />
+              </div>
+              <h2 className="hero-serif-heading text-3xl sm:text-4xl text-[#FDF8F4]">
+                You May Also Love
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
               {relatedItems.map((item) => (
-                <ProductCard key={item.id} product={item} />
+                <ShopProductCard key={item.id} product={item} />
               ))}
             </div>
           </section>
         )}
       </main>
 
-      {/* Sticky Mobile Bottom Bar */}
+      {/* ── 5. STICKY MOBILE BOTTOM ACTION BAR ── */}
       {inStock && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-[#160E0B]/96 backdrop-blur-md border-t border-[#2A1B15] px-4 py-3">
-          <div className="flex gap-3 max-w-sm mx-auto">
+        <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-[#120A07]/96 backdrop-blur-md border-t border-[#2C1C16] px-4 py-3">
+          <div className="flex items-center gap-3 max-w-md mx-auto">
+            <div className="shrink-0 pr-1">
+              <p className="text-[9.5px] uppercase tracking-[0.16em] text-[#9A877A]">Price</p>
+              <p className="hero-serif-heading text-base font-semibold text-[#F4E7CC] tabular-nums leading-tight">
+                ₹{displayPrice.toLocaleString('en-IN')}
+              </p>
+            </div>
             <button
               type="button"
               onClick={handleAddToCart}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl border border-[#DFC18A] text-[#DFC18A] font-semibold text-xs uppercase tracking-wider transition-all cursor-pointer hover:bg-[#DFC18A]/10"
+              aria-label="Add to bag"
+              className="h-11 px-3.5 rounded-lg border border-[#DFC18A]/65 text-[#DFC18A] flex items-center justify-center shrink-0 cursor-pointer hover:bg-[#DFC18A]/10 transition-colors"
             >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              Add to Cart
+              <ShoppingBag className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={handleBuyNow}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-[#C86A27] hover:bg-[#DB7B32] text-white font-semibold text-xs uppercase tracking-wider transition-all shadow-lg cursor-pointer"
+              className="hero-btn-gold flex-1 h-11 px-4 rounded-lg text-[#1A0E07] text-xs font-semibold uppercase tracking-[0.16em] cursor-pointer"
             >
-              <Zap className="w-3.5 h-3.5" />
-              Buy Now
+              <span className="text-[#1A0E07]">Buy Now</span>
             </button>
           </div>
         </div>

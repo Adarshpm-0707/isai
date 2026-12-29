@@ -1,5 +1,22 @@
 import React from 'react';
-import { Truck } from 'lucide-react';
+import { User, MapPin, Truck, AlertCircle } from 'lucide-react';
+
+const inputBaseClass = (hasError) =>
+  `w-full min-h-[46px] bg-[#140C09] border rounded-xl px-4 py-2.5 text-sm text-[#FDF8F4] placeholder-[#6E5F55] transition-all focus:outline-none focus:ring-2 ${
+    hasError
+      ? 'border-red-500/70 focus:border-red-400 focus:ring-red-500/20'
+      : 'border-[#35221B] hover:border-[#4D342A] focus:border-[#DFC18A] focus:ring-[#DFC18A]/20'
+  }`;
+
+function FieldError({ id, message }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="flex items-center gap-1.5 text-[11px] text-red-400 pt-0.5">
+      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+      <span>{message}</span>
+    </p>
+  );
+}
 
 export default function CheckoutAddressForm({
   formData,
@@ -8,146 +25,277 @@ export default function CheckoutAddressForm({
   checkingEta,
   etaInfo,
 }) {
+  const etaLabel = etaInfo?.etd || etaInfo?.estimated_days || 'Up to 7 Days (Kerala) / Up to 14 Days (Outside)';
+
   return (
-    <div className="bg-[#1E130F] border border-[#35221B] p-6 sm:p-8 rounded-2xl space-y-6 shadow-xl">
-      <h3 className="font-serif text-lg font-semibold text-[#FDF8F4] pb-3 border-b border-[#2C1C16]">
-        Shipping Address
-      </h3>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-        <div className="sm:col-span-2 space-y-1">
-          <label className="block text-xs uppercase font-semibold text-[#DFC18A] tracking-wider">
-            Full Name *
-          </label>
-          <input
-            type="text"
-            name="name"
-            value={formData.name}
-            onChange={onChange}
-            className="w-full bg-[#160E0B] border border-[#35221B] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#8E7B6F] focus:border-[#DFC18A] focus:outline-none"
-            placeholder="e.g. Radhika Menon"
-          />
-          {errors.name && <p className="text-xs text-red-400">{errors.name}</p>}
+    <div className="space-y-5 sm:space-y-6">
+      {/* Section 1: Contact Details */}
+      <section
+        aria-labelledby="checkout-contact-heading"
+        className="bg-[#1A100C] border border-[#35221B] rounded-2xl p-5 sm:p-7 shadow-2xl space-y-5"
+      >
+        <div className="flex items-center gap-3 pb-3.5 border-b border-[#2C1C16]">
+          <div className="w-9 h-9 rounded-full bg-[#140C09] border border-[#35221B] flex items-center justify-center text-[#DFC18A] shrink-0">
+            <User className="w-4 h-4" />
+          </div>
+          <div>
+            <h2
+              id="checkout-contact-heading"
+              className="font-serif text-lg sm:text-xl font-normal text-[#FDF8F4] leading-snug"
+            >
+              Contact Information
+            </h2>
+            <p className="text-[11px] text-[#8E7B6F]">
+              Used for your order confirmation and delivery updates
+            </p>
+          </div>
         </div>
 
-        <div className="space-y-1">
-          <label className="block text-xs uppercase font-semibold text-[#DFC18A] tracking-wider">
-            Email Address *
-          </label>
-          <input
-            type="email"
-            name="email"
-            value={formData.email}
-            onChange={onChange}
-            className="w-full bg-[#160E0B] border border-[#35221B] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#8E7B6F] focus:border-[#DFC18A] focus:outline-none"
-            placeholder="radhika@example.com"
-          />
-          {errors.email && <p className="text-xs text-red-400">{errors.email}</p>}
-        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+          {/* Full Name */}
+          <div className="sm:col-span-2 space-y-1.5">
+            <label
+              htmlFor="checkout-name"
+              className="block text-[11px] uppercase font-semibold text-[#DFC18A] tracking-[0.16em]"
+            >
+              Full Name <span className="text-[#C86A27]">*</span>
+            </label>
+            <input
+              id="checkout-name"
+              type="text"
+              name="name"
+              autoComplete="name"
+              value={formData.name}
+              onChange={onChange}
+              aria-required="true"
+              aria-invalid={Boolean(errors.name)}
+              aria-describedby={errors.name ? 'checkout-name-error' : undefined}
+              className={inputBaseClass(Boolean(errors.name))}
+              placeholder="Full name"
+            />
+            <FieldError id="checkout-name-error" message={errors.name} />
+          </div>
 
-        <div className="space-y-1">
-          <label className="block text-xs uppercase font-semibold text-[#DFC18A] tracking-wider">
-            Phone (10 digits) *
-          </label>
-          <input
-            type="tel"
-            name="phone"
-            value={formData.phone}
-            onChange={onChange}
-            className="w-full bg-[#160E0B] border border-[#35221B] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#8E7B6F] focus:border-[#DFC18A] focus:outline-none"
-            placeholder="9876543210"
-          />
-          {errors.phone && <p className="text-xs text-red-400">{errors.phone}</p>}
-        </div>
+          {/* Email */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="checkout-email"
+              className="block text-[11px] uppercase font-semibold text-[#DFC18A] tracking-[0.16em]"
+            >
+              Email Address <span className="text-[#C86A27]">*</span>
+            </label>
+            <input
+              id="checkout-email"
+              type="email"
+              name="email"
+              autoComplete="email"
+              value={formData.email}
+              onChange={onChange}
+              aria-required="true"
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? 'checkout-email-error' : undefined}
+              className={inputBaseClass(Boolean(errors.email))}
+              placeholder="example@email.com"
+            />
+            <FieldError id="checkout-email-error" message={errors.email} />
+          </div>
 
-        <div className="sm:col-span-2 space-y-1">
-          <label className="block text-xs uppercase font-semibold text-[#DFC18A] tracking-wider">
-            Address Line 1 *
-          </label>
-          <input
-            type="text"
-            name="addressLine1"
-            value={formData.addressLine1}
-            onChange={onChange}
-            className="w-full bg-[#160E0B] border border-[#35221B] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#8E7B6F] focus:border-[#DFC18A] focus:outline-none"
-            placeholder="House / Flat No., Apartment, Street"
-          />
-          {errors.addressLine1 && <p className="text-xs text-red-400">{errors.addressLine1}</p>}
-        </div>
-
-        <div className="sm:col-span-2 space-y-1">
-          <label className="block text-xs uppercase font-semibold text-[#8E7B6F] tracking-wider">
-            Address Line 2 (Optional)
-          </label>
-          <input
-            type="text"
-            name="addressLine2"
-            value={formData.addressLine2}
-            onChange={onChange}
-            className="w-full bg-[#160E0B] border border-[#35221B] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#8E7B6F] focus:border-[#DFC18A] focus:outline-none"
-            placeholder="Landmark, Area"
-          />
-        </div>
-
-        <div className="space-y-1">
-          <label className="block text-xs uppercase font-semibold text-[#DFC18A] tracking-wider">
-            City *
-          </label>
-          <input
-            type="text"
-            name="city"
-            value={formData.city}
-            onChange={onChange}
-            className="w-full bg-[#160E0B] border border-[#35221B] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#8E7B6F] focus:border-[#DFC18A] focus:outline-none"
-            placeholder="Chennai"
-          />
-          {errors.city && <p className="text-xs text-red-400">{errors.city}</p>}
-        </div>
-
-        <div className="space-y-1">
-          <label className="block text-xs uppercase font-semibold text-[#DFC18A] tracking-wider">
-            State *
-          </label>
-          <input
-            type="text"
-            name="state"
-            value={formData.state}
-            onChange={onChange}
-            className="w-full bg-[#160E0B] border border-[#35221B] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#8E7B6F] focus:border-[#DFC18A] focus:outline-none"
-            placeholder="Tamil Nadu"
-          />
-          {errors.state && <p className="text-xs text-red-400">{errors.state}</p>}
-        </div>
-
-        <div className="sm:col-span-2 space-y-1">
-          <label className="block text-xs uppercase font-semibold text-[#DFC18A] tracking-wider">
-            Pincode *
-          </label>
-          <input
-            type="text"
-            name="pincode"
-            value={formData.pincode}
-            onChange={onChange}
-            maxLength={6}
-            className="w-full bg-[#160E0B] border border-[#35221B] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#8E7B6F] focus:border-[#DFC18A] focus:outline-none"
-            placeholder="600001"
-          />
-          {errors.pincode && <p className="text-xs text-red-400">{errors.pincode}</p>}
-          {checkingEta && (
-            <p className="text-xs text-[#DFC18A] animate-pulse">Checking pincode serviceability...</p>
-          )}
-          {etaInfo && (
-            <div className="mt-2 bg-[#160E0B] border border-[#DFC18A]/40 p-2.5 rounded-lg flex items-center gap-2 text-xs text-[#DFC18A]">
-              <Truck className="w-4 h-4 text-[#C86A27]" />
-              <span>
-                Delivery via <strong>{etaInfo.courier_name}</strong>: Estimated arrival in{' '}
-                <strong>{etaInfo.etd}</strong>
+          {/* Phone */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="checkout-phone"
+              className="block text-[11px] uppercase font-semibold text-[#DFC18A] tracking-[0.16em]"
+            >
+              Phone Number <span className="text-[#C86A27]">*</span>
+            </label>
+            <div className="relative flex items-stretch">
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center px-3.5 rounded-l-xl bg-[#110A07] border border-r-0 border-[#35221B] text-xs font-semibold text-[#C7B5A7] select-none"
+              >
+                +91
               </span>
+              <input
+                id="checkout-phone"
+                type="tel"
+                name="phone"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                maxLength={10}
+                value={formData.phone}
+                onChange={onChange}
+                aria-required="true"
+                aria-invalid={Boolean(errors.phone)}
+                aria-describedby={errors.phone ? 'checkout-phone-error' : undefined}
+                className={`${inputBaseClass(Boolean(errors.phone))} rounded-l-none`}
+                placeholder="9876543210"
+              />
             </div>
-          )}
+            <FieldError id="checkout-phone-error" message={errors.phone} />
+          </div>
         </div>
-      </div>
+      </section>
+
+      {/* Section 2: Delivery Address */}
+      <section
+        aria-labelledby="checkout-address-heading"
+        className="bg-[#1A100C] border border-[#35221B] rounded-2xl p-5 sm:p-7 shadow-2xl space-y-5"
+      >
+        <div className="flex items-center gap-3 pb-3.5 border-b border-[#2C1C16]">
+          <div className="w-9 h-9 rounded-full bg-[#140C09] border border-[#35221B] flex items-center justify-center text-[#DFC18A] shrink-0">
+            <MapPin className="w-4 h-4" />
+          </div>
+          <div>
+            <h2
+              id="checkout-address-heading"
+              className="font-serif text-lg sm:text-xl font-normal text-[#FDF8F4] leading-snug"
+            >
+              Delivery Address
+            </h2>
+            <p className="text-[11px] text-[#8E7B6F]">
+              Free shipping &bull; Up to 7 days in Kerala &bull; Up to 14 days outside Kerala
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-6 gap-4 sm:gap-5">
+          {/* Address Line 1 */}
+          <div className="sm:col-span-6 space-y-1.5">
+            <label
+              htmlFor="checkout-address1"
+              className="block text-[11px] uppercase font-semibold text-[#DFC18A] tracking-[0.16em]"
+            >
+              Street Address <span className="text-[#C86A27]">*</span>
+            </label>
+            <input
+              id="checkout-address1"
+              type="text"
+              name="addressLine1"
+              autoComplete="address-line1"
+              value={formData.addressLine1}
+              onChange={onChange}
+              aria-required="true"
+              aria-invalid={Boolean(errors.addressLine1)}
+              aria-describedby={errors.addressLine1 ? 'checkout-address1-error' : undefined}
+              className={inputBaseClass(Boolean(errors.addressLine1))}
+              placeholder="House / Flat No., Building, Street"
+            />
+            <FieldError id="checkout-address1-error" message={errors.addressLine1} />
+          </div>
+
+          {/* Address Line 2 */}
+          <div className="sm:col-span-6 space-y-1.5">
+            <label
+              htmlFor="checkout-address2"
+              className="block text-[11px] uppercase font-semibold text-[#9C887B] tracking-[0.16em]"
+            >
+              Landmark / Area <span className="normal-case font-normal text-[#7A685D]">(Optional)</span>
+            </label>
+            <input
+              id="checkout-address2"
+              type="text"
+              name="addressLine2"
+              autoComplete="address-line2"
+              value={formData.addressLine2}
+              onChange={onChange}
+              className={inputBaseClass(false)}
+              placeholder="Near temple, apartment wing, or locality"
+            />
+          </div>
+
+          {/* City */}
+          <div className="sm:col-span-2 space-y-1.5">
+            <label
+              htmlFor="checkout-city"
+              className="block text-[11px] uppercase font-semibold text-[#DFC18A] tracking-[0.16em]"
+            >
+              City <span className="text-[#C86A27]">*</span>
+            </label>
+            <input
+              id="checkout-city"
+              type="text"
+              name="city"
+              autoComplete="address-level2"
+              value={formData.city}
+              onChange={onChange}
+              aria-required="true"
+              aria-invalid={Boolean(errors.city)}
+              aria-describedby={errors.city ? 'checkout-city-error' : undefined}
+              className={inputBaseClass(Boolean(errors.city))}
+              placeholder="Kannur"
+            />
+            <FieldError id="checkout-city-error" message={errors.city} />
+          </div>
+
+          {/* State */}
+          <div className="sm:col-span-2 space-y-1.5">
+            <label
+              htmlFor="checkout-state"
+              className="block text-[11px] uppercase font-semibold text-[#DFC18A] tracking-[0.16em]"
+            >
+              State <span className="text-[#C86A27]">*</span>
+            </label>
+            <input
+              id="checkout-state"
+              type="text"
+              name="state"
+              autoComplete="address-level1"
+              value={formData.state}
+              onChange={onChange}
+              aria-required="true"
+              aria-invalid={Boolean(errors.state)}
+              aria-describedby={errors.state ? 'checkout-state-error' : undefined}
+              className={inputBaseClass(Boolean(errors.state))}
+              placeholder="Kerala"
+            />
+            <FieldError id="checkout-state-error" message={errors.state} />
+          </div>
+
+          {/* Pincode */}
+          <div className="sm:col-span-2 space-y-1.5">
+            <label
+              htmlFor="checkout-pincode"
+              className="block text-[11px] uppercase font-semibold text-[#DFC18A] tracking-[0.16em]"
+            >
+              Pincode <span className="text-[#C86A27]">*</span>
+            </label>
+            <input
+              id="checkout-pincode"
+              type="text"
+              name="pincode"
+              inputMode="numeric"
+              autoComplete="postal-code"
+              maxLength={6}
+              value={formData.pincode}
+              onChange={onChange}
+              aria-required="true"
+              aria-invalid={Boolean(errors.pincode)}
+              aria-describedby={errors.pincode ? 'checkout-pincode-error' : undefined}
+              className={`${inputBaseClass(Boolean(errors.pincode))} tabular-nums tracking-wider`}
+              placeholder="670004"
+            />
+            <FieldError id="checkout-pincode-error" message={errors.pincode} />
+          </div>
+        </div>
+
+        {/* Serviceability / Delivery Estimate Banner */}
+        {checkingEta && (
+          <p className="text-xs text-[#DFC18A] animate-pulse" aria-live="polite">
+            Checking pincode serviceability...
+          </p>
+        )}
+        {etaInfo && !checkingEta && (
+          <div
+            aria-live="polite"
+            className="bg-emerald-950/40 border border-emerald-500/35 px-3.5 py-2.5 rounded-xl flex items-center gap-2.5 text-xs text-emerald-200"
+          >
+            <Truck className="w-4 h-4 text-[#DFC18A] shrink-0" />
+            <span>
+              Delivery available via <strong className="text-[#FDF8F4]">{etaInfo.courier_name}</strong> &bull; Estimated arrival: <strong className="text-emerald-300">{etaLabel}</strong> (Free Shipping)
+            </span>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
-

@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabaseClient';
+import { getSupabaseClient } from '../lib/supabaseClient';
 import { compressImage } from '../utils/imageCompressor';
 
 const CATEGORIES_STORAGE_KEY = 'isai_tarang_categories';
@@ -127,7 +127,7 @@ export const categoryService = {
     // 1. Fetch live categories from Supabase
     try {
       const { data, error } = await withTimeout(
-        supabase
+        getSupabaseClient()
           .from('categories')
           .select('*')
           .order('name', { ascending: true }),
@@ -162,9 +162,10 @@ export const categoryService = {
     unmarkDeletedCategory(null, cleanName, cleanSlug);
 
     // 1. Check if category already exists in Supabase (e.g. Traditional Kerala Saree)
+    const client = getSupabaseClient();
     try {
       const { data: existing } = await withTimeout(
-        supabase
+        client
           .from('categories')
           .select('*')
           .or(`name.ilike."${cleanName}",slug.eq."${cleanSlug}"`)
@@ -176,7 +177,7 @@ export const categoryService = {
         unmarkDeletedCategory(existing.id, existing.name, existing.slug);
         if (cleanImg && cleanImg !== existing.image_url) {
           await withTimeout(
-            supabase.from('categories').update({ image_url: cleanImg }).eq('id', existing.id),
+            client.from('categories').update({ image_url: cleanImg }).eq('id', existing.id),
             3000
           ).catch(() => {});
           existing.image_url = cleanImg;
@@ -212,7 +213,7 @@ export const categoryService = {
       if (cleanImg) payload.image_url = cleanImg;
 
       const { data, error } = await withTimeout(
-        supabase.from('categories').insert(payload).select().maybeSingle(),
+        client.from('categories').insert(payload).select().maybeSingle(),
         5000
       );
       if (!error && data) {
@@ -222,7 +223,7 @@ export const categoryService = {
         payload.slug = `${cleanSlug}-${Date.now().toString(36).slice(-4)}`;
         newCategory.slug = payload.slug;
         const retryRes = await withTimeout(
-          supabase.from('categories').insert(payload).select().maybeSingle(),
+          client.from('categories').insert(payload).select().maybeSingle(),
           5000
         ).catch(() => null);
         if (retryRes?.data) {
@@ -263,7 +264,7 @@ export const categoryService = {
       if (cleanImg) updates.image_url = cleanImg;
 
       await withTimeout(
-        supabase.from('categories').update(updates).eq('id', id).select().maybeSingle(),
+        getSupabaseClient().from('categories').update(updates).eq('id', id).select().maybeSingle(),
         5000
       );
     } catch (err) {
@@ -300,7 +301,7 @@ export const categoryService = {
 
     // 1. Delete from Supabase
     try {
-      await withTimeout(supabase.from('categories').delete().eq('id', id), 5000);
+      await withTimeout(getSupabaseClient().from('categories').delete().eq('id', id), 5000);
     } catch (err) {
       console.warn('Supabase category delete notice:', err.message);
     }
@@ -335,13 +336,14 @@ export const categoryService = {
       const fileName = `cat_${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
       const filePath = `categories/${fileName}`;
 
+      const client = getSupabaseClient();
       const { error: uploadError } = await withTimeout(
-        supabase.storage.from('products').upload(filePath, file),
+        client.storage.from('products').upload(filePath, file),
         5000
       );
 
       if (!uploadError) {
-        const { data } = supabase.storage.from('products').getPublicUrl(filePath);
+        const { data } = client.storage.from('products').getPublicUrl(filePath);
         if (data?.publicUrl) return data.publicUrl;
       }
     } catch {

@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { categoryService } from '../services/categoryService';
 import { productService } from '../services/productService';
 import { adminLogService } from '../services/adminLogService';
+import { normalizeSocialUrl, isValidPlatformUrl } from '../components/reusable/SocialIcons';
+import { normalizeHexColor, slugifyColorGroup } from '../utils/colorHelpers';
 
 export default function useAddEditProduct() {
   const { id } = useParams();
@@ -29,6 +31,36 @@ export default function useAddEditProduct() {
 
   const [images, setImages] = useState(['', '', '']);
   const [uploadingIndex, setUploadingIndex] = useState(null);
+  const [instagramUrl, setInstagramUrl] = useState('');
+  const [facebookUrl, setFacebookUrl] = useState('');
+
+  // Colour picker & linked colour-variant group state
+  const [colorName, setColorName] = useState('');
+  const [colorHex, setColorHex] = useState('');
+  const [colorGroup, setColorGroup] = useState('');
+  const [linkProductId, setLinkProductId] = useState('');
+  const [existingProducts, setExistingProducts] = useState(() =>
+    productService.getLocalProducts()
+  );
+
+  // Load existing products for linking colour variants
+  useEffect(() => {
+    let active = true;
+    const loadExisting = async () => {
+      try {
+        const res = await productService.getProducts({ limit: 200 });
+        if (active && Array.isArray(res?.products)) {
+          setExistingProducts(res.products);
+        }
+      } catch {
+        // Fallback stays as local products
+      }
+    };
+    loadExisting();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Load existing categories from DB/persistent store
   const loadCategories = useCallback(async () => {
@@ -73,6 +105,11 @@ export default function useAddEditProduct() {
             setCategoryId(data.category_id || null);
             const dbImages = data.images || [];
             setImages([dbImages[0] || '', dbImages[1] || '', dbImages[2] || '']);
+            setInstagramUrl(data.instagram_url || '');
+            setFacebookUrl(data.facebook_url || '');
+            setColorName(data.color_name || '');
+            setColorHex(data.color_hex || '');
+            setColorGroup(data.color_group || '');
           }
         } catch (err) {
           console.error('Failed to load product:', err);
@@ -110,6 +147,21 @@ export default function useAddEditProduct() {
       return updated;
     });
   }, []);
+
+  const handleSelectLinkProduct = useCallback(
+    (selectedId) => {
+      setLinkProductId(selectedId);
+      if (!selectedId) return;
+      const target = existingProducts.find((p) => String(p.id) === String(selectedId));
+      if (!target) return;
+      const nextGroup =
+        slugifyColorGroup(target.color_group) ||
+        slugifyColorGroup(target.name) ||
+        `group-${String(target.id).slice(0, 8)}`;
+      setColorGroup(nextGroup);
+    },
+    [existingProducts]
+  );
 
   const handleFileUpload = useCallback(
     async (index, file) => {
@@ -174,6 +226,45 @@ export default function useAddEditProduct() {
         return;
       }
 
+      const trimmedInstagram = instagramUrl.trim();
+      const trimmedFacebook = facebookUrl.trim();
+
+      if (trimmedInstagram && !isValidPlatformUrl(trimmedInstagram, 'instagram')) {
+        setError('Please enter a valid Instagram post URL (e.g. https://www.instagram.com/p/...)');
+        setLoading(false);
+        return;
+      }
+
+      if (trimmedFacebook && !isValidPlatformUrl(trimmedFacebook, 'facebook')) {
+        setError('Please enter a valid Facebook post URL (e.g. https://www.facebook.com/...)');
+        setLoading(false);
+        return;
+      }
+
+      const trimmedColorName = colorName.trim();
+      const rawColorHex = colorHex.trim();
+      let finalColorHex = null;
+      if (rawColorHex) {
+        finalColorHex = normalizeHexColor(rawColorHex);
+        if (!finalColorHex) {
+          setError('Please enter a valid hex colour code (e.g. #9B111E)');
+          setLoading(false);
+          return;
+        }
+      }
+
+      const linkedProduct = linkProductId
+        ? existingProducts.find((p) => String(p.id) === String(linkProductId))
+        : null;
+
+      let finalColorGroup = slugifyColorGroup(colorGroup) || null;
+      if (linkedProduct && !finalColorGroup) {
+        finalColorGroup =
+          slugifyColorGroup(linkedProduct.color_group) ||
+          slugifyColorGroup(linkedProduct.name) ||
+          `group-${String(linkedProduct.id).slice(0, 8)}`;
+      }
+      // If a colour is picked without linking yet, still allow grouping later cleanly
       const cleanedImages = images.map((img) => img.trim()).filter(Boolean);
       const productPayload = {
         name: name.trim(),
@@ -185,9 +276,21 @@ export default function useAddEditProduct() {
         category: targetCategory,
         category_id: targetCategoryId || null,
         images: cleanedImages.length > 0 ? cleanedImages : null,
+        instagram_url: trimmedInstagram ? normalizeSocialUrl(trimmedInstagram) : null,
+        facebook_url: trimmedFacebook ? normalizeSocialUrl(trimmedFacebook) : null,
+        color_name: trimmedColorName || null,
+        color_hex: finalColorHex,
+        color_group: finalColorGroup,
       };
 
       try {
+        // Also stamp the shared color_group onto the linked product if it did not have one yet
+        if (linkedProduct && finalColorGroup && slugifyColorGroup(linkedProduct.color_group) !== finalColorGroup) {
+          await productService.updateProduct(linkedProduct.id, {
+            color_group: finalColorGroup,
+          });
+        }
+
         if (isEdit) {
           await productService.updateProduct(id, productPayload);
           adminLogService.logAction('UPDATE_PRODUCT', 'products', id, productPayload).catch(() => {});
@@ -210,6 +313,13 @@ export default function useAddEditProduct() {
       newCategoryName,
       categoriesList,
       images,
+      instagramUrl,
+      facebookUrl,
+      colorName,
+      colorHex,
+      colorGroup,
+      linkProductId,
+      existingProducts,
       name,
       description,
       price,
@@ -223,6 +333,7 @@ export default function useAddEditProduct() {
   );
 
   return {
+    id,
     isEdit,
     loading,
     fetching,
@@ -247,6 +358,19 @@ export default function useAddEditProduct() {
     setNewCategoryName,
     images,
     uploadingIndex,
+    instagramUrl,
+    setInstagramUrl,
+    facebookUrl,
+    setFacebookUrl,
+    colorName,
+    setColorName,
+    colorHex,
+    setColorHex,
+    colorGroup,
+    setColorGroup,
+    existingProducts,
+    linkProductId,
+    handleSelectLinkProduct,
     handleCategorySelectChange,
     handleImageChange,
     handleFileUpload,

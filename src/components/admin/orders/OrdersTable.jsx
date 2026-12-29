@@ -1,7 +1,7 @@
 import React from 'react';
 import Badge from '../../reusable/Badge';
 import { Eye, Trash2, Printer, RefreshCw } from 'lucide-react';
-import { getItemDetails } from '../../../utils/orderHelpers';
+import { getItemDetails, formatPaymentMethod, getOrderPayableExclShipping } from '../../../utils/orderHelpers';
 
 export default function OrdersTable({
   filteredOrders = [],
@@ -62,8 +62,10 @@ export default function OrdersTable({
                   order.profiles?.name ||
                   'Customer';
 
+                const paymentInfo = formatPaymentMethod(order);
+
                 return (
-                  <tr key={order.id || order.order_id || Math.random()} className="hover:bg-[#161B26]/60 transition-colors">
+                  <tr key={order.id || order.order_id} className="hover:bg-[#161B26]/60 transition-colors">
                     <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 font-mono font-bold text-[#FFFFFF] whitespace-nowrap">
                       {order.order_id || String(order.id || '').slice(0, 12)}
                     </td>
@@ -101,7 +103,7 @@ export default function OrdersTable({
                     </td>
                     <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 font-bold text-[#DFC18A] whitespace-nowrap">
                       <div>
-                        <span>₹{Number(order.total || order.total_amount || 0).toLocaleString('en-IN')}</span>
+                        <span>₹{getOrderPayableExclShipping(order).toLocaleString('en-IN')}</span>
                         {(Number(order.discount || order.discount_amount || 0) > 0 || order.coupon_code) && (
                           <div className="text-[10px] text-emerald-400 font-normal flex items-center gap-1 mt-0.5">
                             <span className="font-mono bg-emerald-950/80 px-1 py-0.2 rounded border border-emerald-500/30">
@@ -112,10 +114,8 @@ export default function OrdersTable({
                         )}
                       </div>
                     </td>
-                    <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 uppercase font-bold text-[10px] text-[#A1A1AA] whitespace-nowrap">
-                      {order.payment_method === 'cod' || order.payment_method === 'COD'
-                        ? 'Cash on Delivery'
-                        : 'Prepaid Online'}
+                    <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 uppercase font-bold text-[10px] whitespace-nowrap">
+                      <Badge text={paymentInfo.label} variant={paymentInfo.variant} />
                     </td>
                     <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 whitespace-nowrap">
                       <div className="flex items-center gap-2">

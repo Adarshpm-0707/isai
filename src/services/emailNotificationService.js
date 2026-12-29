@@ -1,411 +1,22 @@
 /**
  * Email Notification Service for Isai Tarang Sarees
  * Automatically dispatches simultaneous order notifications to:
- * 1. Customer: "Your order successfully placed" + order details
- * 2. Admin: "New order received" + order details + customer details
+ * 1. Customer: "Order Placed Successfully!" + order details
+ * 2. Admin: "New Order Placed" + order details + customer details
  */
 
+import { supabase } from '../lib/supabaseClient.js';
 import { adminLogService } from './adminLogService.js';
+import {
+  formatINR,
+  generateCustomerEmailHtml,
+  generateAdminEmailHtml,
+} from '../utils/orderEmailTemplates.js';
 
-const ADMIN_EMAIL_DEFAULT = 'isaitarang9@gmail.com';
+export { generateCustomerEmailHtml, generateAdminEmailHtml };
 
-/**
- * Helper to format Indian Rupee currency
- */
-function formatINR(amount) {
-  return '₹' + Number(amount || 0).toLocaleString('en-IN');
-}
+const ADMIN_EMAIL_DEFAULT = 'isaitarangind@gmail.com';
 
-/**
- * Generate luxury HTML email for Customer order confirmation
- */
-export function generateCustomerEmailHtml(order) {
-  const orderId = order.order_id || order.id || 'N/A';
-  const customerName = order.customer_name || order.shipping_address?.name || 'Valued Patron';
-  const orderDate = new Date(order.created_at || Date.now()).toLocaleDateString('en-IN', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-  const items = Array.isArray(order.items) ? order.items : [];
-  const shipping = order.shipping_address || {};
-  const paymentMethodLabel =
-    order.payment_method === 'cod' || order.paymentMethod?.toLowerCase().includes('cod')
-      ? 'Cash on Delivery (COD)'
-      : 'Online Payment (Prepaid)';
-  const paymentStatus = order.payment_method === 'cod' ? 'Payment Due upon Delivery' : 'Paid Online (Verified)';
-
-  const itemsHtml = items
-    .map(
-      (item) => `
-    <tr>
-      <td style="padding: 12px; border-bottom: 1px solid #332219; font-size: 13px; color: #FFFFFF; font-weight: 600;">
-        ${item.name || 'Handcrafted Heritage Saree'}
-        ${item.selected_size ? `<div style="font-size: 11px; color: #B39E91; font-weight: normal; margin-top: 3px;">Size: ${item.selected_size}</div>` : ''}
-      </td>
-      <td style="padding: 12px; border-bottom: 1px solid #332219; font-size: 13px; color: #DFC18A; text-align: center;">
-        ${item.quantity || 1}
-      </td>
-      <td style="padding: 12px; border-bottom: 1px solid #332219; font-size: 13px; color: #FFFFFF; text-align: right; font-weight: bold;">
-        ${formatINR(item.price || item.unitPrice || 0)}
-      </td>
-    </tr>
-  `
-    )
-    .join('');
-
-  return `
-  <!DOCTYPE html>
-  <html>
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Order Placed Successfully</title>
-  </head>
-  <body style="margin: 0; padding: 0; background-color: #0A0604; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #FDF8F4;">
-    <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #0A0604; padding: 24px 12px;">
-      <tr>
-        <td align="center">
-          <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 620px; background-color: #170F0C; border: 1px solid #3A251C; border-radius: 16px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,0.8);">
-            
-            <!-- Royal Header Banner -->
-            <tr>
-              <td style="background: linear-gradient(135deg, #1F130E 0%, #2A1A13 50%, #1A0F0A 100%); padding: 32px 24px; text-align: center; border-bottom: 1px solid #DFC18A33;">
-                <h1 style="margin: 0; font-family: 'Georgia', serif; font-size: 26px; letter-spacing: 3px; color: #DFC18A; text-transform: uppercase;">
-                  ISAI TARANG
-                </h1>
-                <p style="margin: 6px 0 0 0; font-size: 11px; letter-spacing: 2px; color: #C5A265; text-transform: uppercase;">
-                  Pure Handloom &bull; Heritage Sarees
-                </p>
-                <div style="margin-top: 18px; display: inline-block; background-color: #264423; border: 1px solid #488440; padding: 6px 16px; rounded-radius: 20px; border-radius: 20px;">
-                  <span style="font-size: 11px; color: #8CE280; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">
-                    ✓ Order Placed Successfully
-                  </span>
-                </div>
-              </td>
-            </tr>
-
-            <!-- Greeting & Introduction -->
-            <tr>
-              <td style="padding: 28px 24px 12px 24px;">
-                <h2 style="margin: 0; font-family: 'Georgia', serif; font-size: 19px; color: #FFFFFF;">
-                  Namaste, ${customerName}
-                </h2>
-                <p style="margin: 8px 0 0 0; font-size: 13px; color: #C7B5A7; line-height: 1.6;">
-                  Thank you for placing your order with <strong>Isai Tarang</strong>. Our master artisans are now preparing your handloom sarees for dispatch.
-                </p>
-              </td>
-            </tr>
-
-            <!-- Order Key Details Card -->
-            <tr>
-              <td style="padding: 8px 24px;">
-                <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #110A07; border: 1px solid #2C1A12; border-radius: 12px; padding: 14px 16px;">
-                  <tr>
-                    <td style="font-size: 12px; color: #8E7B6F;">Order Number:</td>
-                    <td style="font-size: 13px; color: #DFC18A; font-weight: bold; text-align: right; font-family: monospace;">
-                      #${orderId}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="font-size: 12px; color: #8E7B6F; padding-top: 6px;">Order Date:</td>
-                    <td style="font-size: 12px; color: #FFFFFF; text-align: right; padding-top: 6px;">
-                      ${orderDate}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="font-size: 12px; color: #8E7B6F; padding-top: 6px;">Payment Method:</td>
-                    <td style="font-size: 12px; color: #FFFFFF; text-align: right; font-weight: 600; padding-top: 6px;">
-                      ${paymentMethodLabel}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="font-size: 12px; color: #8E7B6F; padding-top: 6px;">Payment Status:</td>
-                    <td style="font-size: 12px; color: #8CE280; text-align: right; font-weight: 600; padding-top: 6px;">
-                      ${paymentStatus}
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-
-            <!-- Items Purchased Table -->
-            <tr>
-              <td style="padding: 16px 24px 8px 24px;">
-                <h3 style="margin: 0 0 10px 0; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #DFC18A;">
-                  Items In Your Order
-                </h3>
-                <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; background-color: #110A07; border: 1px solid #2C1A12; border-radius: 12px; overflow: hidden;">
-                  <thead>
-                    <tr style="background-color: #1F130E; border-bottom: 1px solid #3A251C;">
-                      <th align="left" style="padding: 10px 12px; font-size: 11px; text-transform: uppercase; color: #DFC18A; letter-spacing: 1px;">Item</th>
-                      <th align="center" style="padding: 10px 12px; font-size: 11px; text-transform: uppercase; color: #DFC18A; letter-spacing: 1px;">Qty</th>
-                      <th align="right" style="padding: 10px 12px; font-size: 11px; text-transform: uppercase; color: #DFC18A; letter-spacing: 1px;">Price</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${itemsHtml || '<tr><td colspan="3" style="padding: 12px; text-align: center; color: #8E7B6F;">Handcrafted Saree Order</td></tr>'}
-                  </tbody>
-                </table>
-              </td>
-            </tr>
-
-            <!-- Order Total Breakdown -->
-            <tr>
-              <td style="padding: 8px 24px;">
-                <table width="100%" cellpadding="0" cellspacing="0" style="padding: 12px 14px; background-color: #110A07; border: 1px solid #2C1A12; border-radius: 12px;">
-                  <tr>
-                    <td style="font-size: 12px; color: #8E7B6F; padding: 4px 0;">Subtotal:</td>
-                    <td style="font-size: 12px; color: #FFFFFF; text-align: right; padding: 4px 0;">
-                      ${formatINR(order.subtotal || order.total || 0)}
-                    </td>
-                  </tr>
-                  ${
-                    Number(order.discount || order.discount_amount || 0) > 0
-                      ? `
-                  <tr>
-                    <td style="font-size: 12px; color: #8CE280; padding: 4px 0;">Discount Applied:</td>
-                    <td style="font-size: 12px; color: #8CE280; text-align: right; padding: 4px 0;">
-                      -${formatINR(order.discount || order.discount_amount)}
-                    </td>
-                  </tr>
-                  `
-                      : ''
-                  }
-                  <tr>
-                    <td style="font-size: 12px; color: #8E7B6F; padding: 4px 0;">Delivery / Shipping:</td>
-                    <td style="font-size: 12px; color: #8CE280; text-align: right; padding: 4px 0; font-weight: 600;">
-                      FREE Delivery
-                    </td>
-                  </tr>
-                  <tr style="border-top: 1px solid #332219;">
-                    <td style="font-size: 14px; color: #FFFFFF; font-weight: bold; padding-top: 8px;">Total Payable:</td>
-                    <td style="font-size: 16px; color: #DFC18A; font-weight: bold; text-align: right; padding-top: 8px;">
-                      ${formatINR(order.total || order.total_amount || 0)}
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-
-            <!-- Delivery Address Card -->
-            <tr>
-              <td style="padding: 12px 24px;">
-                <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #110A07; border: 1px solid #2C1A12; border-radius: 12px; padding: 14px 16px;">
-                  <tr>
-                    <td style="font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #DFC18A; font-weight: bold; padding-bottom: 6px;">
-                      📦 Shipping & Delivery Address
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="font-size: 13px; color: #FFFFFF; font-weight: 600;">
-                      ${shipping.name || customerName}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="font-size: 12px; color: #C7B5A7; line-height: 1.5; padding-top: 4px;">
-                      ${shipping.addressLine1 || shipping.street || ''}
-                      ${shipping.addressLine2 ? `<br>${shipping.addressLine2}` : ''}
-                      ${shipping.city ? `<br>${shipping.city}, ` : ''}${shipping.state || ''} - <strong>${shipping.pincode || ''}</strong>
-                    </td>
-                  </tr>
-                  ${
-                    shipping.phone
-                      ? `
-                  <tr>
-                    <td style="font-size: 12px; color: #C7B5A7; padding-top: 6px;">
-                      Phone: <span style="color: #FFFFFF; font-weight: 600;">${shipping.phone}</span>
-                    </td>
-                  </tr>
-                  `
-                      : ''
-                  }
-                </table>
-              </td>
-            </tr>
-
-            <!-- Footer & Contact Support -->
-            <tr>
-              <td style="padding: 24px; text-align: center; border-top: 1px solid #2C1A12; background-color: #110A07;">
-                <p style="margin: 0; font-size: 12px; color: #8E7B6F;">
-                  Questions about your order? Reach our studio anytime:
-                </p>
-                <p style="margin: 6px 0 0 0; font-size: 13px; color: #DFC18A; font-weight: 600;">
-                  <a href="mailto:isaitarang9@gmail.com" style="color: #DFC18A; text-decoration: none;">isaitarang9@gmail.com</a>
-                </p>
-                <p style="margin: 16px 0 0 0; font-size: 10px; color: #6E5F55; text-transform: uppercase; letter-spacing: 1px;">
-                  &copy; ${new Date().getFullYear()} Isai Tarang Sarees. Handloom Authenticity Guaranteed.
-                </p>
-              </td>
-            </tr>
-
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-  </html>
-  `;
-}
-
-/**
- * Generate luxury HTML email for Admin new order alert
- */
-export function generateAdminEmailHtml(order) {
-  const orderId = order.order_id || order.id || 'N/A';
-  const customerName = order.customer_name || order.shipping_address?.name || 'Customer';
-  const customerEmail = order.customer_email || order.shipping_address?.email || 'N/A';
-  const customerPhone = order.customer_phone || order.shipping_address?.phone || 'N/A';
-  const items = Array.isArray(order.items) ? order.items : [];
-  const shipping = order.shipping_address || {};
-  const totalAmount = formatINR(order.total || order.total_amount || 0);
-  const paymentMethodLabel =
-    order.payment_method === 'cod' || order.paymentMethod?.toLowerCase().includes('cod')
-      ? 'Cash on Delivery (COD)'
-      : 'Prepaid / Online Payment';
-
-  const itemsHtml = items
-    .map(
-      (item) => `
-    <tr>
-      <td style="padding: 10px 12px; border-bottom: 1px solid #2A3342; font-size: 13px; color: #FFFFFF; font-weight: 600;">
-        ${item.name || 'Saree Product'}
-        ${item.selected_size ? `<div style="font-size: 11px; color: #A1A1AA; font-weight: normal;">Variant: ${item.selected_size}</div>` : ''}
-      </td>
-      <td style="padding: 10px 12px; border-bottom: 1px solid #2A3342; font-size: 13px; color: #D4AF37; text-align: center; font-weight: bold;">
-        ${item.quantity || 1}
-      </td>
-      <td style="padding: 10px 12px; border-bottom: 1px solid #2A3342; font-size: 13px; color: #FFFFFF; text-align: right; font-weight: bold;">
-        ${formatINR(item.price || item.unitPrice || 0)}
-      </td>
-    </tr>
-  `
-    )
-    .join('');
-
-  return `
-  <!DOCTYPE html>
-  <html>
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>New Order Received</title>
-  </head>
-  <body style="margin: 0; padding: 0; background-color: #090B10; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #F5E6BE;">
-    <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #090B10; padding: 24px 12px;">
-      <tr>
-        <td align="center">
-          <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 620px; background-color: #0F131C; border: 1px solid #D4AF3755; border-radius: 16px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,0.9);">
-            
-            <!-- Admin Alert Header -->
-            <tr>
-              <td style="background: linear-gradient(135deg, #161B26 0%, #1A2232 100%); padding: 28px 24px; border-bottom: 1px solid #D4AF3733;">
-                <div style="font-size: 11px; letter-spacing: 2px; color: #D4AF37; text-transform: uppercase; font-weight: bold;">
-                  ADMIN STORE ALERT &bull; ISAI TARANG
-                </div>
-                <h1 style="margin: 8px 0 0 0; font-size: 22px; color: #FFFFFF; font-weight: bold;">
-                  🔔 New Order Received: #${orderId}
-                </h1>
-                <div style="margin-top: 12px; display: inline-block; background-color: #D4AF371A; border: 1px solid #D4AF3766; padding: 6px 14px; border-radius: 8px;">
-                  <span style="font-size: 13px; color: #D4AF37; font-weight: bold;">
-                    Order Value: ${totalAmount}
-                  </span>
-                  <span style="color: #A1A1AA; margin: 0 6px;">&bull;</span>
-                  <span style="font-size: 12px; color: #FFFFFF;">
-                    ${paymentMethodLabel}
-                  </span>
-                </div>
-              </td>
-            </tr>
-
-            <!-- Customer Details Section -->
-            <tr>
-              <td style="padding: 24px 24px 12px 24px;">
-                <h3 style="margin: 0 0 12px 0; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #D4AF37;">
-                  👤 Customer Contact & Shipping Details
-                </h3>
-                <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #0A0D14; border: 1px solid #222B3D; border-radius: 12px; padding: 14px 16px;">
-                  <tr>
-                    <td style="font-size: 12px; color: #8F9CAE; padding: 4px 0; width: 130px;">Customer Name:</td>
-                    <td style="font-size: 13px; color: #FFFFFF; font-weight: bold; padding: 4px 0;">${customerName}</td>
-                  </tr>
-                  <tr>
-                    <td style="font-size: 12px; color: #8F9CAE; padding: 4px 0;">Customer Email:</td>
-                    <td style="font-size: 13px; color: #DFC18A; font-family: monospace; padding: 4px 0;">
-                      <a href="mailto:${customerEmail}" style="color: #DFC18A; text-decoration: none;">${customerEmail}</a>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="font-size: 12px; color: #8F9CAE; padding: 4px 0;">Customer Phone:</td>
-                    <td style="font-size: 13px; color: #FFFFFF; font-weight: 600; padding: 4px 0;">
-                      <a href="tel:${customerPhone}" style="color: #FFFFFF; text-decoration: none;">${customerPhone}</a>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="font-size: 12px; color: #8F9CAE; padding: 4px 0; vertical-align: top;">Delivery Address:</td>
-                    <td style="font-size: 12px; color: #D1D5DB; line-height: 1.5; padding: 4px 0;">
-                      ${shipping.addressLine1 || shipping.street || 'No address specified'}
-                      ${shipping.addressLine2 ? `<br>${shipping.addressLine2}` : ''}
-                      ${shipping.city ? `<br>${shipping.city}, ` : ''}${shipping.state || ''} - <strong>${shipping.pincode || ''}</strong>
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-
-            <!-- Order Products Breakdown -->
-            <tr>
-              <td style="padding: 12px 24px;">
-                <h3 style="margin: 0 0 10px 0; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #D4AF37;">
-                  📦 Ordered Products (${items.length} items)
-                </h3>
-                <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; background-color: #0A0D14; border: 1px solid #222B3D; border-radius: 12px; overflow: hidden;">
-                  <thead>
-                    <tr style="background-color: #161B26; border-bottom: 1px solid #2A3342;">
-                      <th align="left" style="padding: 8px 12px; font-size: 11px; text-transform: uppercase; color: #D4AF37;">Product</th>
-                      <th align="center" style="padding: 8px 12px; font-size: 11px; text-transform: uppercase; color: #D4AF37;">Qty</th>
-                      <th align="right" style="padding: 8px 12px; font-size: 11px; text-transform: uppercase; color: #D4AF37;">Price</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${itemsHtml || '<tr><td colspan="3" style="padding: 12px; text-align: center; color: #8F9CAE;">Order Item Details</td></tr>'}
-                  </tbody>
-                </table>
-              </td>
-            </tr>
-
-            <!-- Action Button -->
-            <tr>
-              <td style="padding: 18px 24px 28px 24px; text-align: center;">
-                <p style="margin: 0 0 14px 0; font-size: 12px; color: #8F9CAE;">
-                  Please verify stock and begin packaging for courier dispatch.
-                </p>
-                <div style="display: inline-block; background-color: #C86A27; color: #FFFFFF; padding: 12px 28px; border-radius: 10px; font-size: 12px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase;">
-                  Open Admin Orders Dashboard
-                </div>
-              </td>
-            </tr>
-
-            <!-- Admin Footer -->
-            <tr>
-              <td style="padding: 16px 24px; text-align: center; border-top: 1px solid #222B3D; background-color: #0A0D14; font-size: 11px; color: #6B7280;">
-                Isai Tarang Automated Order Fulfillment Alert System &bull; Received at ${new Date().toLocaleTimeString('en-IN')}
-              </td>
-            </tr>
-
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-  </html>
-  `;
-}
-
-/**
- * Dispatch emails via Resend API (https://resend.com)
- */
 async function sendViaResend(apiKey, { to, subject, html }) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -420,16 +31,13 @@ async function sendViaResend(apiKey, { to, subject, html }) {
       html,
     }),
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.message || 'Resend API dispatch failed');
+    throw new Error(data?.message || data?.error || 'Resend API dispatch failed');
   }
   return data;
 }
 
-/**
- * Dispatch emails via EmailJS REST API
- */
 async function sendViaEmailJS(serviceId, templateId, publicKey, templateParams) {
   const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
     method: 'POST',
@@ -450,16 +58,13 @@ async function sendViaEmailJS(serviceId, templateId, publicKey, templateParams) 
   return { success: true };
 }
 
-/**
- * Dispatch emails via Web3Forms API
- */
 async function sendViaWeb3Forms(accessKey, { to, subject, html, order }) {
   const res = await fetch('https://api.web3forms.com/submit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       access_key: accessKey,
-      subject: subject,
+      subject,
       to_email: to,
       from_name: 'Isai Tarang Sarees',
       order_id: order.order_id || order.id,
@@ -468,67 +73,123 @@ async function sendViaWeb3Forms(accessKey, { to, subject, html, order }) {
       message_html: html,
     }),
   });
-  return await res.json();
-}
-
-/**
- * Dispatch emails via Unified backend server endpoint (/api/send-order-email)
- */
-async function sendViaBackendApi(payload) {
-  const res = await fetch('/api/send-order-email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data?.error || `Backend email returned status ${res.status}`);
+  if (!res.ok || data.success === false) {
+    throw new Error(data?.message || 'Web3Forms dispatch failed');
   }
   return data;
 }
 
+async function sendBatchViaBackendApi(payload) {
+  const serialized = JSON.stringify(payload);
+  const res = await fetch('/api/send-order-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: serialized,
+    keepalive: serialized.length < 60000,
+  });
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    const err = new Error('Backend email API is unavailable on this host');
+    err.unavailable = true;
+    throw err;
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data?.error || `Backend email returned status ${res.status}`);
+    err.response = data;
+    err.unavailable = res.status === 404 || res.status === 405;
+    throw err;
+  }
+  return data;
+}
+
+async function sendBatchViaSupabaseEdge(payload) {
+  const { data, error } = await supabase.functions.invoke('send-order-email', {
+    body: payload,
+  });
+  if (error) {
+    throw new Error(error.message || 'Supabase email edge function failed');
+  }
+  return data;
+}
+
+function applyBatchResponse(results, responseData) {
+  if (!responseData) return;
+
+  if (Array.isArray(responseData.results)) {
+    const cust = responseData.results.find((r) => r.type === 'customer_order_placed');
+    const adm = responseData.results.find((r) => r.type === 'admin_new_order_alert');
+    if (cust) {
+      results.customerSent = Boolean(cust.success);
+      results.customerProvider = cust.provider || responseData.provider;
+      if (cust.error) results.customerError = cust.error;
+      if (cust.simulated) results.customerSimulated = true;
+    }
+    if (adm) {
+      results.adminSent = Boolean(adm.success);
+      results.adminProvider = adm.provider || responseData.provider;
+      if (adm.error) results.adminError = adm.error;
+      if (adm.simulated) results.adminSimulated = true;
+    }
+  } else if (responseData.success) {
+    if (typeof responseData.customerSent === 'boolean') results.customerSent = responseData.customerSent;
+    if (typeof responseData.adminSent === 'boolean') results.adminSent = responseData.adminSent;
+    results.provider = responseData.provider;
+  }
+
+  if (responseData.simulated) {
+    results.customerSimulated = Boolean(results.customerEmail);
+    results.adminSimulated = Boolean(results.adminEmail);
+    results.warning = responseData.warning;
+  }
+  if (responseData.provider) {
+    results.provider = responseData.provider;
+  }
+}
+
 /**
  * MAIN FUNCTION: Dispatches simultaneous emails to both Customer and Admin
- * 1. Customer Email: "Your order successfully placed" + order details
- * 2. Admin Email: "New order received" + order details + customer details
+ * 1. Customer Email: "Order Placed Successfully!" + order details
+ * 2. Admin Email: "New Order Placed" + order details + customer details
  *
  * @param {Object} order - Full placed order object
- * @returns {Promise<{ success: boolean, customerSent: boolean, adminSent: boolean, details: Object }>}
+ * @returns {Promise<Object>}
  */
 export async function sendOrderConfirmationEmails(order) {
   if (!order) return { success: false, error: 'No order data provided' };
 
-  const customerEmail =
+  const customerEmail = String(
     order.customer_email ||
-    order.shipping_address?.email ||
-    order.profiles?.email ||
-    order.email;
+      order.shipping_address?.email ||
+      order.profiles?.email ||
+      order.email ||
+      ''
+  ).trim();
 
-  const adminEmail =
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ADMIN_EMAIL) ||
-    ADMIN_EMAIL_DEFAULT;
+  const adminEmail = String(
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ADMIN_EMAIL) || ADMIN_EMAIL_DEFAULT
+  ).trim();
 
   const orderId = order.order_id || order.id || 'N/A';
   const customerSubject = `Order Placed Successfully! Your Isai Tarang Order #${orderId}`;
-  const adminSubject = `🔔 New Order Received: #${orderId} - ${formatINR(order.total || order.total_amount || 0)}`;
+  const adminSubject = `🔔 New Order Placed: #${orderId} - ${formatINR(order.total || order.total_amount || 0)}`;
 
   const customerHtml = generateCustomerEmailHtml(order);
   const adminHtml = generateAdminEmailHtml(order);
 
-  const resendApiKey =
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_RESEND_API_KEY) || '';
-  const emailjsServiceId =
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_EMAILJS_SERVICE_ID) || '';
-  const emailjsPublicKey =
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_EMAILJS_PUBLIC_KEY) || '';
-  const emailjsCustTemplate =
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_EMAILJS_TEMPLATE_CUSTOMER_ID) || '';
-  const emailjsAdminTemplate =
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_EMAILJS_TEMPLATE_ADMIN_ID) || '';
-  const web3FormsKey =
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_WEB3FORMS_ACCESS_KEY) || '';
+  const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+  const resendApiKey = env.VITE_RESEND_API_KEY || '';
+  const emailjsServiceId = env.VITE_EMAILJS_SERVICE_ID || '';
+  const emailjsPublicKey = env.VITE_EMAILJS_PUBLIC_KEY || '';
+  const emailjsCustTemplate = env.VITE_EMAILJS_TEMPLATE_CUSTOMER_ID || '';
+  const emailjsAdminTemplate = env.VITE_EMAILJS_TEMPLATE_ADMIN_ID || '';
+  const web3FormsKey = env.VITE_WEB3FORMS_ACCESS_KEY || '';
 
   const results = {
+    success: false,
     customerSent: false,
     adminSent: false,
     customerEmail,
@@ -537,117 +198,129 @@ export async function sendOrderConfirmationEmails(order) {
     timestamp: new Date().toISOString(),
   };
 
-  // ── 1. SEND CUSTOMER EMAIL ──
-  if (customerEmail && customerEmail.includes('@')) {
-    try {
-      if (resendApiKey) {
-        await sendViaResend(resendApiKey, {
-          to: customerEmail,
-          subject: customerSubject,
-          html: customerHtml,
-        });
-        results.customerSent = true;
-      } else if (emailjsServiceId && emailjsPublicKey && emailjsCustTemplate) {
-        await sendViaEmailJS(emailjsServiceId, emailjsCustTemplate, emailjsPublicKey, {
-          to_email: customerEmail,
-          customer_name: order.customer_name || order.shipping_address?.name,
-          order_id: orderId,
-          total_amount: formatINR(order.total || order.total_amount || 0),
-          html_content: customerHtml,
-        });
-        results.customerSent = true;
-      } else if (web3FormsKey) {
-        await sendViaWeb3Forms(web3FormsKey, {
-          to: customerEmail,
-          subject: customerSubject,
-          html: customerHtml,
-          order,
-        });
-        results.customerSent = true;
-      } else {
-        // Try backend endpoint
-        try {
-          const backendRes = await sendViaBackendApi({
-            type: 'customer_order_placed',
-            to: customerEmail,
-            subject: customerSubject,
-            html: customerHtml,
-            order,
-          });
-          if (backendRes && backendRes.success) {
-            results.customerSent = true;
-            results.customerProvider = backendRes.provider;
-          } else {
-            results.customerSent = false;
-            results.customerSimulated = true;
-            results.customerNotice = backendRes?.warning || 'Pending email service credentials in .env';
-          }
-        } catch (apiErr) {
-          results.customerSent = false;
-          results.customerError = apiErr.message;
-        }
-      }
-    } catch (custErr) {
-      console.warn('[EmailService] Customer email dispatch notice:', custErr.message);
-    }
+  const hasCustomer = Boolean(customerEmail && customerEmail.includes('@'));
+  const hasAdmin = Boolean(adminEmail && adminEmail.includes('@'));
+
+  const emailTasks = [];
+  if (hasCustomer) {
+    emailTasks.push({
+      type: 'customer_order_placed',
+      to: customerEmail,
+      subject: customerSubject,
+      html: customerHtml,
+    });
+  }
+  if (hasAdmin) {
+    emailTasks.push({
+      type: 'admin_new_order_alert',
+      to: adminEmail,
+      subject: adminSubject,
+      html: adminHtml,
+    });
   }
 
-  // ── 2. SEND ADMIN EMAIL ──
-  if (adminEmail && adminEmail.includes('@')) {
-    try {
+  if (emailTasks.length === 0) {
+    results.error = 'No valid customer or admin email address found';
+    return results;
+  }
+
+  // Direct client-configured providers run simultaneously in parallel
+  if (resendApiKey || (emailjsServiceId && emailjsPublicKey && (emailjsCustTemplate || emailjsAdminTemplate)) || web3FormsKey) {
+    const parallelJobs = emailTasks.map(async (task) => {
+      const isCust = task.type === 'customer_order_placed';
       if (resendApiKey) {
-        await sendViaResend(resendApiKey, {
-          to: adminEmail,
-          subject: adminSubject,
-          html: adminHtml,
-        });
-        results.adminSent = true;
-      } else if (emailjsServiceId && emailjsPublicKey && emailjsAdminTemplate) {
-        await sendViaEmailJS(emailjsServiceId, emailjsAdminTemplate, emailjsPublicKey, {
-          to_email: adminEmail,
+        await sendViaResend(resendApiKey, task);
+        return { task, provider: 'resend' };
+      }
+      if (emailjsServiceId && emailjsPublicKey && (isCust ? emailjsCustTemplate : emailjsAdminTemplate)) {
+        const templateId = isCust ? emailjsCustTemplate : emailjsAdminTemplate;
+        await sendViaEmailJS(emailjsServiceId, templateId, emailjsPublicKey, {
+          to_email: task.to,
           customer_name: order.customer_name || order.shipping_address?.name,
           customer_email: customerEmail,
           customer_phone: order.customer_phone || order.shipping_address?.phone,
           order_id: orderId,
           total_amount: formatINR(order.total || order.total_amount || 0),
-          html_content: adminHtml,
+          html_content: task.html,
         });
-        results.adminSent = true;
-      } else if (web3FormsKey) {
-        await sendViaWeb3Forms(web3FormsKey, {
-          to: adminEmail,
-          subject: adminSubject,
-          html: adminHtml,
-          order,
-        });
-        results.adminSent = true;
+        return { task, provider: 'emailjs' };
+      }
+      await sendViaWeb3Forms(web3FormsKey, { ...task, order });
+      return { task, provider: 'web3forms' };
+    });
+
+    const settled = await Promise.allSettled(parallelJobs);
+    settled.forEach((outcome, idx) => {
+      const task = emailTasks[idx];
+      const isCust = task.type === 'customer_order_placed';
+      if (outcome.status === 'fulfilled') {
+        if (isCust) {
+          results.customerSent = true;
+          results.customerProvider = outcome.value.provider;
+        } else {
+          results.adminSent = true;
+          results.adminProvider = outcome.value.provider;
+        }
       } else {
-        // Try backend endpoint
-        try {
-          const backendRes = await sendViaBackendApi({
-            type: 'admin_new_order_alert',
-            to: adminEmail,
-            subject: adminSubject,
-            html: adminHtml,
-            order,
-          });
-          if (backendRes && backendRes.success) {
-            results.adminSent = true;
-            results.adminProvider = backendRes.provider;
-          } else {
-            results.adminSent = false;
-            results.adminSimulated = true;
-            results.adminNotice = backendRes?.warning || 'Pending email service credentials in .env';
-          }
-        } catch (apiErr) {
-          results.adminSent = false;
+        const msg = outcome.reason?.message || 'Dispatch failed';
+        if (isCust) results.customerError = msg;
+        else results.adminError = msg;
+      }
+    });
+  } else {
+    // Primary path: single simultaneous batch request to unified backend (/api/send-order-email)
+    const batchPayload = {
+      order: {
+        id: order.id,
+        order_id: orderId,
+        total: order.total || order.total_amount || 0,
+        payment_method: order.payment_method || order.paymentMethod || 'prepaid',
+      },
+      emails: emailTasks,
+    };
+    let shouldTryEdgeFallback = false;
+
+    try {
+      const backendRes = await sendBatchViaBackendApi(batchPayload);
+      applyBatchResponse(results, backendRes);
+      if (backendRes?.simulated) {
+        shouldTryEdgeFallback = true;
+      }
+    } catch (apiErr) {
+      if (apiErr?.response) {
+        applyBatchResponse(results, apiErr.response);
+      }
+      if (apiErr?.unavailable || apiErr?.name === 'TypeError') {
+        shouldTryEdgeFallback = true;
+      } else {
+        if (hasCustomer && !results.customerSent && !results.customerError) {
+          results.customerError = apiErr.message;
+        }
+        if (hasAdmin && !results.adminSent && !results.adminError) {
           results.adminError = apiErr.message;
         }
       }
-    } catch (admErr) {
-      console.warn('[EmailService] Admin email dispatch notice:', admErr.message);
+    }
+
+    // Fallback for static hosting (Firebase Hosting / Vercel / Netlify) -> Supabase Edge Function
+    if (shouldTryEdgeFallback && (!results.customerSent || !results.adminSent)) {
+      try {
+        const edgeRes = await sendBatchViaSupabaseEdge(batchPayload);
+        applyBatchResponse(results, edgeRes);
+      } catch (edgeErr) {
+        if (!results.customerSent && !results.customerError) {
+          results.customerError = edgeErr.message;
+        }
+        if (!results.adminSent && !results.adminError) {
+          results.adminError = edgeErr.message;
+        }
+      }
     }
   }
+
+  results.success = Boolean(
+    (!hasCustomer || results.customerSent) && (!hasAdmin || results.adminSent)
+  );
 
   // Record dispatch log in localStorage and admin activity logs
   try {
@@ -666,14 +339,17 @@ export async function sendOrderConfirmationEmails(order) {
         admin_email: adminEmail,
         customer_sent: results.customerSent,
         admin_sent: results.adminSent,
+        provider: results.provider || null,
+        customer_error: results.customerError || null,
+        admin_error: results.adminError || null,
       })
       .catch(() => {});
   } catch {}
 
   console.log(
     `%c[EmailNotificationService] Simultaneous Emails Dispatched:
-  ✉️ Customer (${customerEmail}): ${results.customerSent ? 'SENT' : 'FAILED'}
-  🔔 Admin (${adminEmail}): ${results.adminSent ? 'SENT' : 'FAILED'}
+  ✉️ Customer (${customerEmail || 'N/A'}): ${results.customerSent ? 'SENT' : `FAILED (${results.customerError || results.warning || 'Not configured'})`}
+  🔔 Admin (${adminEmail || 'N/A'}): ${results.adminSent ? 'SENT' : `FAILED (${results.adminError || results.warning || 'Not configured'})`}
   Order: #${orderId}`,
     'color: #DFC18A; font-weight: bold;'
   );

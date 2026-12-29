@@ -1,7 +1,7 @@
 import React from 'react';
 import Modal from '../../reusable/Modal';
 import Badge from '../../reusable/Badge';
-import { getItemDetails } from '../../../utils/orderHelpers';
+import { getItemDetails, getOrderPayableExclShipping } from '../../../utils/orderHelpers';
 import { Phone, Mail, MapPin, ShoppingBag, Trash2 } from 'lucide-react';
 
 export default function CustomerDetailModal({
@@ -93,14 +93,14 @@ export default function CustomerDetailModal({
                         <span className="text-[10px] text-[#A1A1AA] ml-2">
                           {new Date(o.created_at || Date.now()).toLocaleDateString('en-IN')} &bull;{' '}
                           <span className="uppercase font-semibold text-[#DFC18A]">
-                            {o.payment_method === 'cod' || o.payment_method === 'COD' ? 'Cash on Delivery' : 'Prepaid Online'}
+                            Prepaid Online
                           </span>
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge text={o.status || 'pending'} variant="gold" />
                         <span className="font-bold text-sm text-[#DFC18A]">
-                          ₹{Number(o.total || o.total_amount || 0).toLocaleString('en-IN')}
+                          ₹{getOrderPayableExclShipping(o).toLocaleString('en-IN')}
                         </span>
                       </div>
                     </div>

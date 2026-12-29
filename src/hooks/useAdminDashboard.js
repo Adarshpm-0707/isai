@@ -167,8 +167,8 @@ export function useAdminDashboard() {
   }, [stats.recentOrders, orderStatusFilter, orderSearchQuery]);
 
   const revenueChartData = useMemo(() => {
-    return calculateRevenueChartData(stats.allOrders || []);
-  }, [stats.allOrders]);
+    return calculateRevenueChartData(stats.allOrders || [], stats.allProducts || []);
+  }, [stats.allOrders, stats.allProducts]);
 
   const donutChartData = useMemo(() => {
     return calculateDonutChartData(stats.allOrders || []);

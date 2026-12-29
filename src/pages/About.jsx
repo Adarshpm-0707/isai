@@ -2,70 +2,17 @@ import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { 
   ShieldCheck, 
-  Globe, 
   Sparkles, 
   ArrowRight, 
   Crown, 
   MapPin, 
-  CheckCircle2, 
-  Feather
+  CheckCircle2
 } from 'lucide-react';
 import { LotusEmblem } from '../components/reusable/BrandLogo';
 import { FloralOrnament } from '../components/reusable/FloralOrnament';
 import storyModelImg from '../assets/story_saree_model.jpg';
-import silkBackdrop from '../assets/newsletter_silk_backdrop.jpg';
-
-/* ── 4 PILLARS OF INTEGRITY ── */
-const CRAFT_PILLARS = [
-  {
-    icon: Globe,
-    title: 'Direct-to-Weaver Alliances',
-    subtitle: 'Preserving Dignity & Livelihoods',
-    desc: 'By sourcing directly from master weaving clusters in Kuthampully, Kanchipuram, and Varanasi, we cut out middlemen to ensure fair wages and honest pricing.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Purity & Authenticity First',
-    subtitle: 'Tested Natural Fibers',
-    desc: 'Every warp and weft is held to rigorous standards: certified silk fibers, breathable combed cottons, and authentic tested zari work you can cherish with confidence.',
-  },
-  {
-    icon: Sparkles,
-    title: 'Living Heirlooms',
-    subtitle: 'Sarees for Generations',
-    desc: 'We don’t believe in disposable fashion. Each saree is thoughtfully chosen to withstand time, gathering beauty and sentimental memories through every drape.',
-  },
-  {
-    icon: Feather,
-    title: 'Every Occasion, Every You',
-    subtitle: 'From Temple Festivities to Galas',
-    desc: 'Bridging everyday handloom ease with regal festival grandiosity. A spectrum of textures curated so every Indian woman feels crowned in her heritage.',
-  },
-];
-
-/* ── 4 STEP WEAVING ODYSSEY ── */
-const WEAVING_STEPS = [
-  {
-    number: '01',
-    title: 'Fiber Selection',
-    detail: 'Finest hand-picked Kerala cotton yarns and high-grade mulberry silk threads inspected for raw tensile purity.',
-  },
-  {
-    number: '02',
-    title: 'Artisan Looming',
-    detail: 'Traditional pit looms and hand shuttles operated by generational weavers passing down centuries-old rhythm.',
-  },
-  {
-    number: '03',
-    title: 'Zari Architecture',
-    detail: 'Intertwining intricate temple towers, mango paisleys, and floral creepers with precision metal-coated warps.',
-  },
-  {
-    number: '04',
-    title: 'Your Treasured Story',
-    detail: 'Carefully folded, inspected, and delivered to your doorstep ready to embrace your most cherished memories.',
-  },
-];
+import silkBackdrop from '../assets/navbarbg.png';
+import aboutHeroLogo from '../assets/isai_tarango_circle_transparent.png';
 
 export default function About() {
   const location = useLocation();
@@ -99,23 +46,25 @@ export default function About() {
         </div>
 
         <div className="relative z-10 max-w-5xl mx-auto text-center space-y-6 sm:space-y-8">
-          {/* Brand Emblem & Overline */}
-          <div className="inline-flex flex-col items-center space-y-2.5">
-            <LotusEmblem className="w-10 h-10 sm:w-14 sm:h-14 object-contain filter drop-shadow-[0_0_20px_rgba(223,193,138,0.45)]" />
+          {/* Overline */}
+          <div className="inline-flex flex-col items-center">
             <span className="text-[#DFC18A] text-[11px] sm:text-xs font-semibold tracking-[0.32em] uppercase font-sans">
               Curated Indian Heritage & Ethnic Wear
             </span>
           </div>
 
-          {/* Main Title as Specified */}
+          {/* Main Title with Hero Logo */}
           <h1
             className="font-serif text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-normal leading-[1.12] text-[#FDF8F4] tracking-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.8)]"
             style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', serif" }}
           >
             Discover Timeless Elegance with
-            <br />
-            <span className="italic font-light text-[#E5C58A] relative inline-block mt-1">
-              Isai Tarang
+            <span className="mt-4 sm:mt-5 flex justify-center">
+              <img
+                src={aboutHeroLogo}
+                alt="Isai Tarang"
+                className="w-28 h-28 sm:w-36 sm:h-36 md:w-44 md:h-44 lg:w-48 lg:h-48 rounded-full object-contain filter drop-shadow-[0_0_24px_rgba(223,193,138,0.45)]"
+              />
             </span>
           </h1>
 
@@ -182,37 +131,39 @@ export default function About() {
           {/* Editorial Exhibition Layout */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
             {/* Visual Column with Layered Saree Photography */}
-            <div className="lg:col-span-5 relative">
-              <div className="relative mx-auto max-w-[440px] aspect-[4/5] rounded-3xl overflow-hidden border border-[#3A241C] shadow-[0_20px_60px_rgba(0,0,0,0.8)] group">
-                <img
-                  src={storyModelImg}
-                  alt="Isai Tarang Handloom Masterpiece"
-                  className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#120B09] via-transparent to-transparent opacity-80" />
+            <div className="lg:col-span-5">
+              <div className="relative mx-auto max-w-[440px]">
+                {/* Decorative Accent Frame Behind */}
+                <div className="hidden sm:block absolute -top-4 -left-4 w-full h-full rounded-3xl border border-[#DFC18A]/20 pointer-events-none" />
 
-                {/* Floating Handwritten Style Badge */}
-                <div className="absolute bottom-6 left-6 right-6 p-4 rounded-2xl bg-[#1E130F]/90 backdrop-blur-md border border-[#DFC18A]/30 text-center">
-                  <p className="font-serif italic text-sm sm:text-base text-[#DFC18A] leading-snug">
-                    “Every thread carries a memory. Every drape celebrates a root.”
-                  </p>
+                <div className="relative z-10 aspect-[4/5] rounded-3xl overflow-hidden border border-[#3A241C] shadow-[0_20px_60px_rgba(0,0,0,0.8)] group">
+                  <img
+                    src={storyModelImg}
+                    alt="Isai Tarang Handloom Masterpiece"
+                    className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#120B09] via-transparent to-transparent opacity-80" />
+
+                  {/* Floating Handwritten Style Badge */}
+                  <div className="absolute bottom-6 left-6 right-6 p-4 rounded-2xl bg-[#1E130F]/90 backdrop-blur-md border border-[#DFC18A]/30 text-center">
+                    <p className="font-serif italic text-sm sm:text-base text-[#DFC18A] leading-snug">
+                      “Every thread carries a memory. Every drape celebrates a root.”
+                    </p>
+                  </div>
                 </div>
               </div>
-
-              {/* Decorative Accent Frame Behind */}
-              <div className="hidden sm:block absolute -top-4 -left-4 w-full h-full rounded-3xl border border-[#DFC18A]/20 pointer-events-none -z-10" />
             </div>
 
             {/* Handwritten Story Quotes Recreated with High-End Typography */}
-            <div className="lg:col-span-7 space-y-8">
+            <div className="lg:col-span-7 space-y-6 sm:space-y-8 text-center">
               {/* Card 1: 1st Handwritten Paragraph */}
               <div className="relative p-7 sm:p-9 rounded-2xl bg-[#1A100C]/90 border border-[#35221B] shadow-xl hover:border-[#DFC18A]/40 transition-all duration-300">
-                <div className="flex items-start gap-4">
+                <div className="flex flex-col items-center text-center gap-3.5 max-w-2xl mx-auto">
                   <div className="w-10 h-10 rounded-full bg-[#120B09] border border-[#DFC18A]/50 flex items-center justify-center shrink-0 text-[#DFC18A] font-serif font-bold text-sm">
                     I
                   </div>
-                  <div className="space-y-2">
-                    <span className="text-[10px] sm:text-xs font-semibold tracking-[0.25em] text-[#DFC18A] uppercase">
+                  <div className="space-y-2.5">
+                    <span className="text-[10px] sm:text-xs font-semibold tracking-[0.25em] text-[#DFC18A] uppercase block">
                       The Textile Heritage
                     </span>
                     <p
@@ -227,12 +178,12 @@ export default function About() {
 
               {/* Card 2: 2nd Handwritten Paragraph */}
               <div className="relative p-7 sm:p-9 rounded-2xl bg-[#1A100C]/90 border border-[#35221B] shadow-xl hover:border-[#DFC18A]/40 transition-all duration-300">
-                <div className="flex items-start gap-4">
+                <div className="flex flex-col items-center text-center gap-3.5 max-w-2xl mx-auto">
                   <div className="w-10 h-10 rounded-full bg-[#120B09] border border-[#DFC18A]/50 flex items-center justify-center shrink-0 text-[#DFC18A] font-serif font-bold text-sm">
                     II
                   </div>
-                  <div className="space-y-2">
-                    <span className="text-[10px] sm:text-xs font-semibold tracking-[0.25em] text-[#DFC18A] uppercase">
+                  <div className="space-y-2.5">
+                    <span className="text-[10px] sm:text-xs font-semibold tracking-[0.25em] text-[#DFC18A] uppercase block">
                       The Roots & Memories
                     </span>
                     <p
@@ -247,15 +198,15 @@ export default function About() {
 
               {/* Trust Indicators in Our Story */}
               <div className="pt-2 grid grid-cols-3 gap-3 text-center">
-                <div className="p-3.5 rounded-xl bg-[#1E130F] border border-[#2D1B15]">
+                <div className="p-3.5 rounded-xl bg-[#1E130F] border border-[#2D1B15] flex flex-col items-center justify-center">
                   <p className="font-serif text-xl sm:text-2xl text-[#DFC18A] font-bold">100%</p>
                   <p className="text-[10px] sm:text-xs text-[#C7B5A7] uppercase tracking-wider font-light">Authentic Weave</p>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#1E130F] border border-[#2D1B15]">
+                <div className="p-3.5 rounded-xl bg-[#1E130F] border border-[#2D1B15] flex flex-col items-center justify-center">
                   <p className="font-serif text-xl sm:text-2xl text-[#DFC18A] font-bold">Direct</p>
                   <p className="text-[10px] sm:text-xs text-[#C7B5A7] uppercase tracking-wider font-light">Artisan Hubs</p>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#1E130F] border border-[#2D1B15]">
+                <div className="p-3.5 rounded-xl bg-[#1E130F] border border-[#2D1B15] flex flex-col items-center justify-center">
                   <p className="font-serif text-xl sm:text-2xl text-[#DFC18A] font-bold">Heirloom</p>
                   <p className="text-[10px] sm:text-xs text-[#C7B5A7] uppercase tracking-wider font-light">Grace Forever</p>
                 </div>
@@ -265,94 +216,7 @@ export default function About() {
         </div>
       </section>
 
-      {/* ── SECTION 3: THE FOUR PILLARS OF CRAFTSMANSHIP ── */}
-      <section className="py-20 sm:py-28 bg-[#160E0B] border-y border-[#261712] px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
-            <span className="text-[#DFC18A] text-xs font-semibold tracking-[0.3em] uppercase">
-              Our Non-Negotiable Standards
-            </span>
-            <h2
-              className="font-serif text-3xl sm:text-5xl text-[#FDF8F4]"
-              style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', serif" }}
-            >
-              The Isai Tarang Promise
-            </h2>
-            <FloralOrnament className="mt-2" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {CRAFT_PILLARS.map((p, idx) => {
-              const Icon = p.icon;
-              return (
-                <div
-                  key={idx}
-                  className="group relative p-7 rounded-2xl bg-[#1E130F] border border-[#35221B] space-y-4 hover:border-[#DFC18A]/50 transition-all duration-300 hover:bg-[#251813] shadow-lg flex flex-col justify-between"
-                >
-                  <div className="space-y-4">
-                    <div className="w-12 h-12 rounded-xl bg-[#120B09] border border-[#DFC18A]/40 flex items-center justify-center text-[#DFC18A] group-hover:scale-110 transition-transform duration-300">
-                      <Icon className="w-6 h-6 stroke-[1.8]" />
-                    </div>
-                    <div>
-                      <h3 className="font-serif text-lg font-medium text-[#FDF8F4] group-hover:text-[#DFC18A] transition-colors">
-                        {p.title}
-                      </h3>
-                      <p className="text-[11px] font-semibold text-[#DFC18A]/75 tracking-wider uppercase pt-0.5">
-                        {p.subtitle}
-                      </p>
-                    </div>
-                    <p className="text-xs text-[#A89689] leading-relaxed font-light">
-                      {p.desc}
-                    </p>
-                  </div>
-                  <div className="pt-2 flex items-center gap-2 text-[10px] text-[#DFC18A]/60 font-serif">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#DFC18A]" /> Guaranteed Authenticity
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ── SECTION 5: THE WEAVING ODYSSEY (4 STEPS) ── */}
-      <section className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
-          <span className="text-[#DFC18A] text-xs font-semibold tracking-[0.3em] uppercase">
-            From Loom to Legacy
-          </span>
-          <h2
-            className="font-serif text-3xl sm:text-5xl text-[#FDF8F4]"
-            style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', serif" }}
-          >
-            How Every Saree Takes Life
-          </h2>
-          <FloralOrnament className="mt-2" />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 relative">
-          {WEAVING_STEPS.map((s, idx) => (
-            <div
-              key={idx}
-              className="relative p-6 sm:p-7 rounded-2xl bg-[#180F0C] border border-[#301E17] space-y-3.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-serif text-3xl sm:text-4xl text-[#DFC18A] font-light">
-                  {s.number}
-                </span>
-              </div>
-              <h4 className="font-serif text-base sm:text-lg font-semibold text-[#FDF8F4]">
-                {s.title}
-              </h4>
-              <p className="text-xs text-[#A89689] leading-relaxed font-light">
-                {s.detail}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ── SECTION: ABOUT ISAI TARANG & PLATFORM SERVICES ── */}
+      {/* ── SECTION 3: ABOUT ISAI TARANG & PLATFORM SERVICES ── */}
       <section className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 border-t border-[#2A1B15] bg-gradient-to-b from-[#140C0A] via-[#180E0B] to-[#120B09]">
         <div className="max-w-6xl mx-auto space-y-14">
           {/* Header */}
@@ -400,15 +264,13 @@ export default function About() {
               ].map((service, idx) => (
                 <div
                   key={idx}
-                  className="p-6 rounded-2xl bg-[#1E130F] border border-[#35221B] hover:border-[#DFC18A]/50 transition-all duration-300 shadow-md space-y-2"
+                  className="p-6 sm:p-7 rounded-2xl bg-[#1E130F] border border-[#35221B] hover:border-[#DFC18A]/50 transition-all duration-300 shadow-md flex flex-col items-center justify-center text-center space-y-2.5"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#DFC18A] shrink-0" />
-                    <h4 className="font-serif text-base font-semibold text-[#FDF8F4]">
-                      {service.title}
-                    </h4>
-                  </div>
-                  <p className="text-xs text-[#A89689] leading-relaxed font-light pl-6">
+                  <CheckCircle2 className="w-5 h-5 text-[#DFC18A] shrink-0" />
+                  <h4 className="font-serif text-base font-semibold text-[#FDF8F4]">
+                    {service.title}
+                  </h4>
+                  <p className="text-xs text-[#A89689] leading-relaxed font-light max-w-[240px]">
                     {service.desc}
                   </p>
                 </div>
@@ -418,12 +280,12 @@ export default function About() {
 
           {/* Privacy and Customer Security */}
           <div className="p-8 sm:p-10 rounded-3xl bg-[#1A100C] border border-[#3A241C] shadow-2xl relative overflow-hidden">
-            <div className="relative z-10 max-w-4xl space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#120B09] border border-[#DFC18A]/40 flex items-center justify-center text-[#DFC18A] shrink-0">
+            <div className="relative z-10 max-w-3xl mx-auto text-center space-y-4">
+              <div className="flex flex-col items-center gap-3">
+                <div className="w-11 h-11 rounded-xl bg-[#120B09] border border-[#DFC18A]/40 flex items-center justify-center text-[#DFC18A] shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="space-y-1">
                   <h3
                     className="font-serif text-xl sm:text-2xl text-[#FDF8F4]"
                     style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', serif" }}
@@ -436,11 +298,11 @@ export default function About() {
                 </div>
               </div>
 
-              <p className="text-xs sm:text-sm text-[#C7B5A7] font-light leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#C7B5A7] font-light leading-relaxed max-w-2xl mx-auto">
                 We respect our customers&apos; privacy and are committed to protecting their personal information. Information collected through our website is used to provide account services, process orders, communicate with customers and improve the shopping experience.
               </p>
 
-              <p className="text-xs sm:text-sm text-[#C7B5A7] font-light leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#C7B5A7] font-light leading-relaxed max-w-2xl mx-auto">
                 For details about how we collect, use and protect your information, please read our{' '}
                 <Link
                   to="/privacy-policy"
@@ -453,7 +315,7 @@ export default function About() {
                   href="https://isaitarang.com/privacy-policy"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#DFC18A] font-mono text-xs hover:underline"
+                  className="text-[#DFC18A] font-sans text-xs hover:underline break-all"
                 >
                   https://isaitarang.com/privacy-policy
                 </a>
@@ -464,7 +326,7 @@ export default function About() {
         </div>
       </section>
 
-      {/* ── SECTION 6: GRAND INVITATION BANNER ── */}
+      {/* ── SECTION 4: GRAND INVITATION BANNER ── */}
       <section className="relative py-10 sm:py-16 px-4 sm:px-6 lg:px-8 bg-gradient-to-r from-[#180F0C] via-[#22140F] to-[#180F0C] border-t border-[#35221B] text-center overflow-hidden">
         <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 relative z-10">
           <LotusEmblem className="w-8 h-8 sm:w-10 sm:h-10 mx-auto object-contain opacity-90" />

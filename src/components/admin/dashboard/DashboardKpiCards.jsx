@@ -11,7 +11,7 @@ export default function DashboardKpiCards({ stats }) {
       <div className="animate-container-in bg-[#0F131C] border border-[#D4AF37]/35 hover:border-[#D4AF37] p-4 sm:p-5 rounded-2xl shadow-lg transition-all duration-300 hover:-translate-y-1">
         <div className="flex items-center justify-between mb-2.5 sm:mb-3">
           <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
-            Gross Revenue
+            Product Revenue
           </span>
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#161B26] border border-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37] shrink-0">
             <CreditCard className="w-4 h-4" />
@@ -21,7 +21,7 @@ export default function DashboardKpiCards({ stats }) {
           <span className="font-sans text-xl sm:text-2xl font-bold text-[#FFFFFF] tracking-tight block truncate">
             ₹{stats.totalRevenue.toLocaleString('en-IN')}
           </span>
-          <p className="text-[10px] sm:text-[11px] text-[#A1A1AA] font-medium">Live all-time total</p>
+          <p className="text-[10px] sm:text-[11px] text-[#A1A1AA] font-medium">Excl. shipping &bull; {stats.totalUnitsSold || 0} units</p>
         </div>
       </div>
 
@@ -40,9 +40,13 @@ export default function DashboardKpiCards({ stats }) {
         </div>
         <div className="space-y-1">
           <span className="font-sans text-xl sm:text-2xl font-bold text-[#FFFFFF] tracking-tight block truncate">
-            ₹{stats.estimatedProfit.toLocaleString('en-IN')}
+            {stats.estimatedProfit < 0
+              ? `-₹${Math.abs(stats.estimatedProfit).toLocaleString('en-IN')}`
+              : `₹${stats.estimatedProfit.toLocaleString('en-IN')}`}
           </span>
-          <p className="text-[10px] sm:text-[11px] text-[#A1A1AA] font-medium">Estimated ~48% margin</p>
+          <p className="text-[10px] sm:text-[11px] text-[#A1A1AA] font-medium">
+            {stats.profitMargin || '0.0'}% margin &bull; excl. shipping
+          </p>
         </div>
       </Link>
 

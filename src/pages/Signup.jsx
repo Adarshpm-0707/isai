@@ -25,7 +25,8 @@ export default function Signup() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
 
-  const from = location.state?.from?.pathname || '/';
+  const rawFrom = location.state?.from?.pathname;
+  const from = rawFrom && !rawFrom.startsWith('/admin') ? rawFrom : '/';
   useEffect(() => {
     if (user) navigate(from, { replace: true });
   }, [user, navigate, from]);

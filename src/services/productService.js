@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabaseClient';
+import { getSupabaseClient } from '../lib/supabaseClient';
 import { compressImage } from '../utils/imageCompressor';
 
 const PRODUCTS_STORAGE_KEY = 'isai_tarang_products';
@@ -117,6 +117,50 @@ function saveLocalProducts(prods) {
   }
 }
 
+const OPTIONAL_PRODUCT_COLUMNS = [
+  'instagram_url',
+  'facebook_url',
+  'color_name',
+  'color_hex',
+  'color_group',
+];
+
+function isMissingOptionalColumnError(error) {
+  const message = String(error?.message || '').toLowerCase();
+  return (
+    OPTIONAL_PRODUCT_COLUMNS.some((col) => message.includes(col)) &&
+    (message.includes('column') || message.includes('schema cache'))
+  );
+}
+
+function stripOptionalProductColumns(payload) {
+  const copy = { ...payload };
+  OPTIONAL_PRODUCT_COLUMNS.forEach((col) => {
+    delete copy[col];
+  });
+  return copy;
+}
+
+function mergeLocalOptionalFields(serverRows) {
+  if (!Array.isArray(serverRows) || serverRows.length === 0) return serverRows;
+  const local = getLocalProducts();
+  if (!local.length) return serverRows;
+
+  const byId = new Map(local.map((p) => [String(p.id), p]));
+  return serverRows.map((row) => {
+    const localRow = byId.get(String(row.id));
+    if (!localRow) return row;
+
+    const merged = { ...row };
+    OPTIONAL_PRODUCT_COLUMNS.forEach((col) => {
+      if (!Object.prototype.hasOwnProperty.call(row, col) && localRow[col]) {
+        merged[col] = localRow[col];
+      }
+    });
+    return merged;
+  });
+}
+
 function filterAndSortProducts(
   allProds = [],
   {
@@ -186,7 +230,7 @@ export const productService = {
   } = {}) {
     // 1. Fetch live products directly from Supabase
     try {
-      let query = supabase.from('products').select('*', { count: 'exact' });
+      let query = getSupabaseClient().from('products').select('*', { count: 'exact' });
 
       if (category && category !== 'All') {
         query = query.eq('category', category);
@@ -225,10 +269,11 @@ export const productService = {
 
       const { data, count, error } = await withTimeout(query, 5000);
       if (!error && Array.isArray(data)) {
-        // Direct database data from Supabase - authoritative single source of truth
-        saveLocalProducts(data);
+        // Direct database data from Supabase (preserve optional local fields only if DB columns aren't added yet)
+        const mergedData = mergeLocalOptionalFields(data);
+        saveLocalProducts(mergedData);
 
-        const filtered = filterAndSortProducts(data, {
+        const filtered = filterAndSortProducts(mergedData, {
           category,
           search,
           minPrice,
@@ -271,7 +316,7 @@ export const productService = {
     if (!slug) return null;
     try {
       const { data, error } = await withTimeout(
-        supabase.from('products').select('*').eq('slug', slug).maybeSingle(),
+        getSupabaseClient().from('products').select('*').eq('slug', slug).maybeSingle(),
         4000
       );
       if (!error && data) return data;
@@ -285,10 +330,10 @@ export const productService = {
     if (!id) return null;
     try {
       const { data, error } = await withTimeout(
-        supabase.from('products').select('*').eq('id', id).maybeSingle(),
+        getSupabaseClient().from('products').select('*').eq('id', id).maybeSingle(),
         4000
       );
-      if (!error && data) return data;
+      if (!error && data) return mergeLocalOptionalFields([data])[0];
     } catch {}
 
     const local = getLocalProducts();
@@ -327,6 +372,11 @@ export const productService = {
       category: newProd.category || null,
       images: Array.isArray(newProd.images) ? newProd.images : null,
       cost: Number(newProd.cost || 0),
+      instagram_url: newProd.instagram_url || null,
+      facebook_url: newProd.facebook_url || null,
+      color_name: newProd.color_name || null,
+      color_hex: newProd.color_hex || null,
+      color_group: newProd.color_group || null,
       created_at: newProd.created_at,
     };
 
@@ -337,14 +387,26 @@ export const productService = {
       payload.category_id = null;
     }
 
-    // 1. Save directly into Supabase database
+    // 1. Save directly into Supabase database (retry without social columns if migration hasn't run yet)
     try {
-      const { data, error } = await withTimeout(
-        supabase.from('products').insert(payload).select().maybeSingle(),
+      let { data, error } = await withTimeout(
+        getSupabaseClient().from('products').insert(payload).select().maybeSingle(),
         5000
       );
+      if (error && isMissingOptionalColumnError(error)) {
+        const fallbackPayload = stripOptionalProductColumns(payload);
+        ({ data, error } = await withTimeout(
+          getSupabaseClient().from('products').insert(fallbackPayload).select().maybeSingle(),
+          5000
+        ));
+      }
       if (!error && data) {
-        Object.assign(newProd, data);
+        Object.assign(newProd, mergeLocalOptionalFields([{ ...newProd, ...data }])[0]);
+        OPTIONAL_PRODUCT_COLUMNS.forEach((col) => {
+          if (!Object.prototype.hasOwnProperty.call(data, col)) {
+            newProd[col] = payload[col];
+          }
+        });
       } else if (error) {
         console.warn('Supabase product insert notice:', error.message);
       }
@@ -369,10 +431,19 @@ export const productService = {
     }
 
     try {
-      await withTimeout(
-        supabase.from('products').update(payload).eq('id', id).select().maybeSingle(),
+      const { error } = await withTimeout(
+        getSupabaseClient().from('products').update(payload).eq('id', id).select().maybeSingle(),
         5000
       );
+      if (error && isMissingOptionalColumnError(error)) {
+        const fallbackPayload = stripOptionalProductColumns(payload);
+        await withTimeout(
+          getSupabaseClient().from('products').update(fallbackPayload).eq('id', id).select().maybeSingle(),
+          5000
+        );
+      } else if (error) {
+        console.warn('Supabase product update notice:', error.message);
+      }
     } catch (err) {
       console.warn('Supabase product update notice:', err.message);
     }
@@ -399,7 +470,7 @@ export const productService = {
     saveDeletedProductId(id);
 
     try {
-      await withTimeout(supabase.from('products').delete().eq('id', id), 5000);
+      await withTimeout(getSupabaseClient().from('products').delete().eq('id', id), 5000);
     } catch (err) {
       console.warn('Supabase product delete notice:', err.message);
     }
@@ -464,7 +535,7 @@ export const productService = {
         for (const aff of affected) {
           try {
             await withTimeout(
-              supabase.from('products').update({ stock: aff.newStock }).eq('id', aff.id),
+              getSupabaseClient().from('products').update({ stock: aff.newStock }).eq('id', aff.id),
               2000
             );
           } catch (err) {
@@ -520,7 +591,7 @@ export const productService = {
         for (const aff of affected) {
           try {
             await withTimeout(
-              supabase.from('products').update({ stock: aff.newStock }).eq('id', aff.id),
+              getSupabaseClient().from('products').update({ stock: aff.newStock }).eq('id', aff.id),
               2000
             );
           } catch (err) {
@@ -548,13 +619,14 @@ export const productService = {
       const fileName = `${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
       const filePath = `products/${fileName}`;
 
+      const client = getSupabaseClient();
       const { error: uploadError } = await withTimeout(
-        supabase.storage.from('products').upload(filePath, file),
+        client.storage.from('products').upload(filePath, file),
         5000
       );
 
       if (!uploadError) {
-        const { data } = supabase.storage.from('products').getPublicUrl(filePath);
+        const { data } = client.storage.from('products').getPublicUrl(filePath);
         if (data?.publicUrl) return data.publicUrl;
       }
     } catch {

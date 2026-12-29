@@ -1,4 +1,5 @@
-import { supabase } from '../lib/supabaseClient';
+import { getSupabaseClient } from '../lib/supabaseClient';
+import { CUSTOMER_CURRENT_USER_KEY } from './authService';
 
 const DELETED_CUSTOMER_EMAILS_KEY = 'isai_deleted_customer_emails';
 const DELETED_CUSTOMER_IDS_KEY = 'isai_deleted_customer_ids';
@@ -59,17 +60,18 @@ export const customerService = {
 
   async getAllCustomers() {
     // 1. Fetch live profiles from Supabase (order by updated_at or fallback)
+    const client = getSupabaseClient();
     let dbProfiles = [];
     try {
       let res = await withTimeout(
-        supabase.from('profiles').select('*').order('updated_at', { ascending: false }),
+        client.from('profiles').select('*').order('updated_at', { ascending: false }),
         5000
       );
       if (res?.data && Array.isArray(res.data)) {
         dbProfiles = res.data;
       } else {
         // Fallback query without order in case column differences exist
-        const fallback = await withTimeout(supabase.from('profiles').select('*'), 5000);
+        const fallback = await withTimeout(client.from('profiles').select('*'), 5000);
         if (fallback?.data && Array.isArray(fallback.data)) {
           dbProfiles = fallback.data;
         }
@@ -82,7 +84,7 @@ export const customerService = {
     let dbOrders = [];
     try {
       const ordRes = await withTimeout(
-        supabase.from('orders').select('*').order('created_at', { ascending: false }),
+        client.from('orders').select('*').order('created_at', { ascending: false }),
         5000
       );
       if (ordRes?.data && Array.isArray(ordRes.data)) dbOrders = ordRes.data;
@@ -100,10 +102,50 @@ export const customerService = {
     } catch (e) {}
 
     const customerMap = new Map();
+    const adminEmails = new Set();
+    const adminIds = new Set();
+
+    // Collect known admin identities so admins NEVER appear on the Customers page
+    const configuredAdminEmail = String(import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase().trim();
+    if (configuredAdminEmail) adminEmails.add(configuredAdminEmail);
+
+    try {
+      const localAdmins = JSON.parse(localStorage.getItem('isai_registered_admins') || '[]');
+      if (Array.isArray(localAdmins)) {
+        localAdmins.forEach((a) => {
+          if (a?.email) adminEmails.add(String(a.email).toLowerCase().trim());
+          if (a?.id) adminIds.add(String(a.id));
+        });
+      }
+      const activeAdmin = JSON.parse(localStorage.getItem('isai_admin_user') || 'null');
+      if (activeAdmin?.email) adminEmails.add(String(activeAdmin.email).toLowerCase().trim());
+      if (activeAdmin?.id) adminIds.add(String(activeAdmin.id));
+    } catch {}
+
+    if (Array.isArray(dbProfiles)) {
+      dbProfiles.forEach((p) => {
+        const r = String(p?.role || '').toLowerCase();
+        if (r === 'admin' || r === 'superadmin') {
+          if (p.email) adminEmails.add(String(p.email).toLowerCase().trim());
+          if (p.id) adminIds.add(String(p.id));
+        }
+      });
+    }
+
+    const isAdminAccount = (u) => {
+      if (!u) return false;
+      const role = String(u.role || '').toLowerCase();
+      if (role === 'admin' || role === 'superadmin') return true;
+      const email = u.email ? String(u.email).toLowerCase().trim() : '';
+      const id = u.id ? String(u.id) : '';
+      if (email && (adminEmails.has(email) || email.includes('admin@'))) return true;
+      if (id && adminIds.has(id)) return true;
+      return false;
+    };
 
     const addCustomer = (u, isFromDatabase = false) => {
       if (!u || (!u.email && !u.name)) return;
-      if (u.role === 'admin' || String(u.email || '').toLowerCase().includes('admin@')) return;
+      if (isAdminAccount(u)) return;
 
       const rawEmail = u.email ? String(u.email).toLowerCase().trim() : '';
       const rawId = u.id ? String(u.id) : '';
@@ -264,30 +306,31 @@ export const customerService = {
       localStorage.setItem('isai_registered_users', JSON.stringify(updated));
     } catch (e) {}
 
-    // 3. Clear current user if it is this customer
+    // 3. Clear current customer session only if it matches this deleted customer (never touches admin session)
     try {
-      const cur = JSON.parse(localStorage.getItem('isai_current_user') || 'null');
+      const cur = JSON.parse(localStorage.getItem(CUSTOMER_CURRENT_USER_KEY) || 'null');
       if (cur) {
         const curEmail = cur.email ? String(cur.email).toLowerCase().trim() : '';
         const curId = cur.id ? String(cur.id) : '';
         if ((email && curEmail === email) || (id && curId === id)) {
-          localStorage.removeItem('isai_current_user');
+          localStorage.removeItem(CUSTOMER_CURRENT_USER_KEY);
         }
       }
     } catch (e) {}
 
     // 4. Cloud delete with strict 800ms timeout (never blocks or throws to UI)
     try {
+      const client = getSupabaseClient();
       const promises = [];
       if (id) {
-        promises.push(supabase.from('profiles').delete().eq('id', id));
-        promises.push(supabase.from('customers').delete().eq('id', id));
-        promises.push(supabase.from('users').delete().eq('id', id));
+        promises.push(client.from('profiles').delete().eq('id', id));
+        promises.push(client.from('customers').delete().eq('id', id));
+        promises.push(client.from('users').delete().eq('id', id));
       }
       if (email) {
-        promises.push(supabase.from('profiles').delete().eq('email', email));
-        promises.push(supabase.from('customers').delete().eq('email', email));
-        promises.push(supabase.from('users').delete().eq('email', email));
+        promises.push(client.from('profiles').delete().eq('email', email));
+        promises.push(client.from('customers').delete().eq('email', email));
+        promises.push(client.from('users').delete().eq('email', email));
       }
       withTimeout(Promise.allSettled(promises), 800).catch(() => {});
     } catch (e) {}

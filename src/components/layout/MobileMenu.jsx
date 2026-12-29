@@ -14,20 +14,19 @@ import {
   MessageCircle, 
   ArrowRight,
   MapPin,
-  Sparkles,
-  Settings
+  Sparkles
 } from 'lucide-react';
 import BrandLogo, { LotusEmblem } from '../reusable/BrandLogo';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home', icon: Home, subtitle: 'Welcome to Isai Tarang' },
-  { to: '/products', label: 'Shop Sarees', icon: ShoppingBag, subtitle: 'Pure Silks & Handlooms' },
-  { to: '/wishlist', label: 'My Wishlist', icon: Heart, subtitle: 'Saved Favorites' },
-  { to: '/about', label: 'Our Story & Craft', icon: Info, subtitle: 'Heritage from Kuthampully' },
-  { to: '/contact', label: 'Contact Us', icon: Phone, subtitle: 'Concierge & Studio' },
+  { to: '/products', label: 'Shop', icon: ShoppingBag, subtitle: 'Pure Silks & Handlooms' },
+  { to: '/wishlist', label: 'Wishlist', icon: Heart, subtitle: 'Saved Favorites' },
+  { to: '/about', label: 'About', icon: Info, subtitle: 'Heritage from Kuthampully' },
+  { to: '/contact', label: 'Contact', icon: Phone, subtitle: 'Concierge & Studio' },
 ];
 
-export default function MobileMenu({ isOpen, onClose, user, role, cartCount, logout }) {
+export default function MobileMenu({ isOpen, onClose, user, cartCount, logout }) {
   const location = useLocation();
 
   return (
@@ -154,17 +153,6 @@ export default function MobileMenu({ isOpen, onClose, user, role, cartCount, log
                     </div>
                     <span className="text-xs text-[#EADFC9] truncate font-medium">{user.email}</span>
                   </div>
-
-                  {(role === 'admin' || role === 'superadmin') && (
-                    <Link
-                      to="/admin"
-                      onClick={onClose}
-                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-[#DFC18A]/40 bg-[#1F1410] text-[#DFC18A] hover:bg-[#DFC18A]/10 text-xs font-semibold uppercase tracking-wider transition-colors"
-                    >
-                      <Settings className="w-3.5 h-3.5" />
-                      <span>Admin Dashboard</span>
-                    </Link>
-                  )}
 
                   <div className="grid grid-cols-2 gap-2">
                     <Link

@@ -1,0 +1,293 @@
+/* ── Premium SVG Pen-Drawing Logo Loading Screen ── */
+
+.isai-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: #0b0605;
+  background-image:
+    radial-gradient(
+      ellipse 56% 48% at 50% 46%,
+      rgba(223, 193, 138, 0.08) 0%,
+      rgba(18, 11, 9, 0.22) 46%,
+      rgba(11, 6, 5, 0) 76%
+    ),
+    radial-gradient(
+      circle at 50% 50%,
+      #160d0a 0%,
+      #0e0806 54%,
+      #070403 100%
+    );
+  overflow: hidden;
+  overscroll-behavior: contain;
+  user-select: none;
+  opacity: 0;
+  animation: isai-bg-fade-in 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+.isai-loader--exiting {
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Centered square logo stage (preserves exact circular medallion aspect ratio) */
+.isai-loader__stage {
+  position: relative;
+  width: clamp(200px, 50vw, 290px);
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Phase 3: subtle warm-gold glow blooming behind the finished logo */
+.isai-loader__glow {
+  position: absolute;
+  inset: -18%;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(229, 197, 138, 0.26) 0%,
+    rgba(212, 175, 55, 0.09) 42%,
+    rgba(11, 6, 5, 0) 72%
+  );
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.88);
+  animation:
+    isai-glow-reveal 900ms cubic-bezier(0.22, 1, 0.36, 1) 1950ms forwards,
+    isai-glow-breathe 3.6s ease-in-out 2850ms infinite;
+  will-change: transform, opacity;
+}
+
+.isai-loader__svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+
+/* Phase 2: progressive stroke drawing using exact traced contours */
+.isai-loader__outline {
+  opacity: 1;
+  animation: isai-outline-fade 580ms cubic-bezier(0.22, 1, 0.36, 1) 2320ms forwards;
+}
+
+.isai-loader__path {
+  fill: none;
+  stroke: url(#isaiPenGoldGrad);
+  stroke-width: 0.92;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  animation: isai-draw-stroke var(--draw-dur, 780ms) cubic-bezier(0.37, 0, 0.25, 1) var(--draw-delay, 150ms) forwards;
+}
+
+.isai-loader__path--ring {
+  stroke-width: 1.45;
+}
+
+.isai-loader__path--fine {
+  stroke-width: 0.65;
+}
+
+/* Phase 3: original PNG fades in pixel-aligned over the completed outline */
+.isai-loader__fill-img {
+  opacity: 0;
+  filter: drop-shadow(0 0 12px rgba(229, 197, 138, 0.26));
+  animation: isai-color-reveal 700ms cubic-bezier(0.22, 1, 0.36, 1) 2150ms forwards;
+}
+
+/* Phase 4: minimal LOADING text + subtle progress line */
+.isai-loader__footer {
+  position: relative;
+  z-index: 1;
+  margin-top: clamp(22px, 3.2vh, 30px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  animation: isai-footer-in 520ms cubic-bezier(0.22, 1, 0.36, 1) 520ms forwards;
+}
+
+.isai-loader__label {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', 'Outfit', sans-serif;
+  font-size: clamp(0.68rem, 1.5vw, 0.76rem);
+  font-weight: 500;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: rgba(244, 231, 204, 0.86);
+  padding-left: 0.42em; /* optically centers tracked text */
+  animation: isai-label-pulse 2.4s ease-in-out 1040ms infinite;
+}
+
+.isai-loader__track {
+  position: relative;
+  width: clamp(132px, 36vw, 176px);
+  height: 1.5px;
+  border-radius: 9999px;
+  background-color: rgba(223, 193, 138, 0.16);
+  overflow: hidden;
+}
+
+.isai-loader__bar {
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    rgba(223, 193, 138, 0) 0%,
+    rgba(223, 193, 138, 0.92) 50%,
+    rgba(255, 246, 224, 0.98) 70%,
+    rgba(223, 193, 138, 0) 100%
+  );
+  animation: isai-progress-glide 1.65s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
+}
+
+/* ── Keyframes ── */
+
+@keyframes isai-bg-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes isai-draw-stroke {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes isai-color-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes isai-outline-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes isai-glow-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+
+@keyframes isai-glow-breathe {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes isai-footer-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes isai-label-pulse {
+  0%, 100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes isai-progress-glide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+/* ── Reduced Motion Accessibility ── */
+@media (prefers-reduced-motion: reduce) {
+  .isai-loader {
+    opacity: 1;
+    animation: none;
+    transition: opacity 220ms ease;
+  }
+
+  .isai-loader__outline {
+    display: none;
+  }
+
+  .isai-loader__fill-img,
+  .isai-loader__footer {
+    opacity: 1;
+    transform: none;
+    animation: none !important;
+  }
+
+  .isai-loader__glow {
+    opacity: 0.55;
+    transform: none;
+    animation: none !important;
+  }
+
+  .isai-loader__label {
+    opacity: 0.9;
+    animation: none !important;
+  }
+
+  .isai-loader__bar {
+    width: 100%;
+    transform: none;
+    animation: none !important;
+    background: rgba(223, 193, 138, 0.55);
+  }
+}

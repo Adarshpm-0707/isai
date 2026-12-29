@@ -31,7 +31,7 @@ serve(async (req: Request) => {
     }
 
     if (token) {
-      const url = `https://apiv2.shiprocket.in/v1/external/courier/serviceability/?pickup_postcode=600001&delivery_postcode=${delivery_postcode}&weight=0.5&cod=1`;
+      const url = `https://apiv2.shiprocket.in/v1/external/courier/serviceability/?pickup_postcode=600001&delivery_postcode=${delivery_postcode}&weight=0.5&cod=0`;
       const sRes = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
       });

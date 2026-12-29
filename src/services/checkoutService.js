@@ -57,27 +57,18 @@ function saveCustomerContact(shipping, userId) {
 }
 
 export const checkoutService = {
-  async getCodSettings() {
-    try {
-      const { data, error } = await withTimeout(
-        supabase.from('settings').select('*').eq('key', 'cod_settings').maybeSingle(),
-        1000
-      );
-      if (!error && data?.value) {
-        return data.value;
-      }
-    } catch {
-      // fallback
-    }
-    return { cod_fee: 40, enabled: true, min_order: 0 };
-  },
-
   async checkServiceability(pincode) {
+    const pin = String(pincode || '').trim();
+    const prefix = Number(pin.slice(0, 3));
+    const isKerala = /^\d{6}$/.test(pin) && prefix >= 670 && prefix <= 695 && !/^68255\d$/.test(pin);
+    const label = isKerala ? 'Up to 7 Days (Kerala)' : 'Up to 14 Days (Outside Kerala)';
     return {
       available: true,
-      estimated_days: '3-5 Business Days',
+      estimated_days: label,
+      etd: label,
+      is_kerala: isKerala,
       courier_name: 'Isai Royal Express Delivery',
-      pincode,
+      pincode: pin,
     };
   },
 
@@ -94,235 +85,206 @@ export const checkoutService = {
       // fallback
     }
 
+    const pin = String(delivery_postcode || '').trim();
+    const prefix = Number(pin.slice(0, 3));
+    const isKerala = /^\d{6}$/.test(pin) && prefix >= 670 && prefix <= 695 && !/^68255\d$/.test(pin);
     return {
       success: true,
       courier_name: 'Isai Royal Express Delivery',
-      etd: '3-5 Business Days',
-      estimated_days: 4,
+      etd: isKerala ? 'Up to 7 Days (Kerala)' : 'Up to 14 Days (Outside Kerala)',
+      estimated_days: isKerala ? 7 : 14,
+      is_kerala: isKerala,
       postcode: delivery_postcode,
     };
   },
 
-  async createCodOrder(orderPayload) {
-    const rawItems = orderPayload.cartItems || orderPayload.items || [];
-    const items = rawItems.map((it) => {
-      const prod = it.product || it;
-      const sellingPrice = Number(
-        (it.discount_price && Number(it.discount_price) > 0) ? it.discount_price :
-        (prod.discount_price && Number(prod.discount_price) > 0) ? prod.discount_price :
-        it.selling_price ??
-        it.unit_price ??
-        it.price ??
-        prod.price ??
-        0
-      );
-      const regularPrice = Number(
-        it.regular_price ??
-        prod.price ??
-        it.original_price ??
-        it.mrp ??
-        it.price ??
-        sellingPrice
-      );
-      const qty = Number(it.quantity || it.qty || 1);
-
-      return {
-        ...it,
-        name: it.name || prod.name || 'Handcrafted Saree',
-        price: sellingPrice,
-        unit_price: sellingPrice,
-        selling_price: sellingPrice,
-        regular_price: regularPrice,
-        discount_price: (regularPrice > sellingPrice && sellingPrice > 0) ? sellingPrice : null,
-        qty: qty,
-        quantity: qty,
-        product: prod,
-      };
-    });
-
-    const shipping = orderPayload.shippingAddress || orderPayload.shipping_address || {};
-    const subtotal = Number(
-      orderPayload.subtotal ??
-      items.reduce((acc, it) => acc + (it.price * it.quantity), 0)
-    );
-    const discount = Number(orderPayload.discount ?? orderPayload.discount_amount ?? 0);
-    const couponCode = orderPayload.coupon_code || orderPayload.coupon?.code || (typeof orderPayload.coupon === 'string' ? orderPayload.coupon : null);
-    const total = Number(
-      orderPayload.totalAmount ??
-      orderPayload.total_amount ??
-      orderPayload.finalTotal ??
-      Math.max(0, subtotal - discount)
-    );
-
-    const orderUuid = generateUUID();
-    const readableOrderId = `ORD-${Date.now().toString().slice(-6)}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-    const rawUserId = orderPayload.userId || orderPayload.user_id || null;
-    const userId = isValidUUID(rawUserId) ? rawUserId : null;
-
-    // Database record matching Supabase schema.sql exactly
-    const dbInsertPayload = {
-      id: orderUuid,
-      order_id: readableOrderId,
-      user_id: userId,
-      customer_name: shipping.name || '',
-      customer_email: shipping.email || '',
-      customer_phone: shipping.phone || '',
-      items,
-      subtotal: subtotal,
-      shipping_fee: 0,
-      discount_amount: discount,
-      discount: discount,
-      coupon_code: couponCode,
-      cod_fee: 0,
-      total: total,
-      total_amount: total,
-      payment_method: 'cod',
-      status: 'pending',
-      shipping_address: shipping,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    // Rich local object compatible with all UI components
-    const orderData = {
-      ...dbInsertPayload,
-      user_id: rawUserId || userId || null,
-      customer_id: rawUserId || userId || null,
-      id: orderUuid,
-      order_id: readableOrderId,
-      orderId: readableOrderId,
-      subtotal: subtotal,
-      discount: discount,
-      discount_amount: discount,
-      coupon_code: couponCode,
-      coupon: orderPayload.coupon || (couponCode ? { code: couponCode } : null),
-      total: total,
-      total_amount: total,
-      paymentMethod: 'Cash on Delivery (COD)',
-      customer_name: shipping.name || '',
-      customer_email: shipping.email || '',
-      customer_phone: shipping.phone || '',
-    };
-
-    // 1. Immediately save to persistent store so Customer Orders & Admin Orders see it right away (0 ms)
-    try {
-      const existing = orderService.getLocalOrders();
-      const filtered = existing.filter((o) => o.id !== orderData.id && o.order_id !== orderData.order_id);
-      orderService.saveLocalOrders([orderData, ...filtered]);
-    } catch (e) {
-      console.warn('Orders local store notice:', e);
-    }
-
-    // 2. Persist customer contact into customer directory
-    saveCustomerContact(shipping, rawUserId || userId);
-
-    // 3. Automatically decrease product stock in inventory
-    try {
-      await productService.deductStockForItems(items);
-    } catch (stockErr) {
-      console.warn('Auto inventory stock deduct notice:', stockErr?.message);
-    }
-
-    // 4. Record coupon usage count
-    if (couponCode) {
-      couponService.recordCouponUsage(couponCode).catch(() => {});
-    }
-
-    // 5. Cloud sync to Supabase orders table & profiles table
-    try {
-      const { data: dbData, error: dbErr } = await withTimeout(
-        supabase.from('orders').insert(dbInsertPayload).select().maybeSingle(),
-        5000
-      );
-      if (dbErr) {
-        console.warn('[Checkout] Supabase orders insert error:', dbErr.message);
-      }
-      if (shipping.email) {
-        const custProf = {
-          name: shipping.name || 'Customer',
-          email: shipping.email.toLowerCase().trim(),
-          phone: shipping.phone || '',
-          address: shipping,
-          role: 'user',
-          updated_at: new Date().toISOString(),
-        };
-        if (userId) custProf.id = userId;
-        supabase.from('profiles').upsert(custProf).catch(() => {});
-      }
-    } catch (err) {
-      console.warn('[Checkout] Supabase orders insert notice:', err?.message);
-    }
-
-    // 6. Simultaneously dispatch order emails to both Customer and Admin
-    try {
-      sendOrderConfirmationEmails(orderData).catch((mailErr) => {
-        console.warn('[Checkout] Background email send notice:', mailErr?.message);
-      });
-    } catch (err) {
-      console.warn('[Checkout] Email trigger notice:', err);
-    }
-
-    // 7. Cache and record order locally
-    try {
-      if (typeof window !== 'undefined') {
-        // Cache last order in sessionStorage so reload on OrderSuccess never loses data
-        try {
-          sessionStorage.setItem('isai_last_order', JSON.stringify(orderData));
-        } catch {}
-
-        // Record guest order ID on device
-        try {
-          const guestIds = JSON.parse(localStorage.getItem('isai_guest_order_ids') || '[]');
-          if (!guestIds.includes(orderUuid)) guestIds.push(orderUuid);
-          if (!guestIds.includes(readableOrderId)) guestIds.push(readableOrderId);
-          localStorage.setItem('isai_guest_order_ids', JSON.stringify(guestIds));
-        } catch {}
-      }
-    } catch {}
-
-    return orderData;
-  },
-
   async createRazorpayOrder(amountOrPayload) {
-    let subtotal = 1000;
+    let amountPaise = 0;
+    let currency = 'INR';
+    let receipt = `rcpt_${Date.now()}`;
+
     if (typeof amountOrPayload === 'number') {
-      subtotal = amountOrPayload;
+      amountPaise = Math.round(amountOrPayload * 100);
     } else if (amountOrPayload && typeof amountOrPayload === 'object') {
-      subtotal =
-        amountOrPayload.totalAmount ||
-        amountOrPayload.amount ||
-        (amountOrPayload.items || []).reduce(
-          (acc, item) =>
-            acc + (item.price || item.product?.price || 0) * (item.quantity || item.qty || 1),
-          0
-        );
+      if (amountOrPayload.currency) currency = String(amountOrPayload.currency).trim().toUpperCase();
+      if (amountOrPayload.receipt) receipt = String(amountOrPayload.receipt).trim().slice(0, 40);
+      if (amountOrPayload.amountPaise !== undefined && Number.isFinite(Number(amountOrPayload.amountPaise))) {
+        amountPaise = Math.round(Number(amountOrPayload.amountPaise));
+      } else {
+        const rupees =
+          amountOrPayload.totalAmount ??
+          amountOrPayload.amount ??
+          (amountOrPayload.items || []).reduce(
+            (acc, item) =>
+              acc + (item.price || item.product?.price || 0) * (item.quantity || item.qty || 1),
+            0
+          );
+        amountPaise = Math.round(Number(rupees) * 100);
+      }
     }
 
-    const orderId = `RZP_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+      throw new Error('Minimum payable amount for Razorpay checkout is ₹1.00 (100 paise).');
+    }
+
+    const requestBody = {
+      amount: amountPaise,
+      currency,
+      receipt,
+    };
+
+    let shouldTryEdgeFallback = false;
 
     try {
+      const res = await withTimeout(
+        fetch('/api/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody),
+        }),
+        15000
+      );
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        shouldTryEdgeFallback = true;
+      } else {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (res.status === 404 || res.status === 405) {
+            shouldTryEdgeFallback = true;
+          } else {
+            throw new Error(data?.error || `Failed to create Razorpay order (HTTP ${res.status})`);
+          }
+        } else if (data?.order_id) {
+          return {
+            order_id: data.order_id,
+            id: data.order_id,
+            amount: data.amount ?? amountPaise,
+            currency: data.currency || currency,
+            ...(data.db_order_id ? { db_order_id: data.db_order_id } : {}),
+          };
+        } else {
+          throw new Error('Order creation response did not include an order_id.');
+        }
+      }
+    } catch (err) {
+      if (err?.name === 'TypeError') {
+        shouldTryEdgeFallback = true;
+      } else if (!shouldTryEdgeFallback) {
+        throw err;
+      }
+    }
+
+    if (shouldTryEdgeFallback) {
       const { data, error } = await withTimeout(
         supabase.functions.invoke('create-razorpay-order', {
-          body: { amount: subtotal, order_id: orderId },
+          body: requestBody,
         }),
-        1200
+        15000
       );
-      if (!error && data) return data;
-    } catch {
-      // Direct Database & Local Fallback
+      if (error) {
+        throw new Error(error.message || 'Failed to create Razorpay order.');
+      }
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+      if (!data?.order_id) {
+        throw new Error('Order creation service did not return a valid Razorpay order_id.');
+      }
+      return {
+        order_id: data.order_id,
+        id: data.order_id,
+        amount: data.amount ?? amountPaise,
+        currency: data.currency || currency,
+        ...(data.db_order_id ? { db_order_id: data.db_order_id } : {}),
+      };
     }
 
-    return {
-      id: orderId,
-      order_id: orderId,
-      key_id: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_placeholder',
-      amount: Math.round(subtotal * 100),
-      currency: 'INR',
-      db_order_id: orderId,
+    throw new Error('Unable to create Razorpay order. Payment backend is unavailable.');
+  },
+
+  async verifyRazorpaySignature({ razorpay_order_id, razorpay_payment_id, razorpay_signature, db_order_id }) {
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      throw new Error('Missing Razorpay verification fields (order ID, payment ID, or signature).');
+    }
+
+    const requestBody = {
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      ...(db_order_id ? { db_order_id } : {}),
     };
+
+    let shouldTryEdgeFallback = false;
+
+    try {
+      const res = await withTimeout(
+        fetch('/api/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody),
+        }),
+        15000
+      );
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        shouldTryEdgeFallback = true;
+      } else {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (res.status === 404 || res.status === 405) {
+            shouldTryEdgeFallback = true;
+          } else {
+            throw new Error(data?.error || `Payment verification failed (HTTP ${res.status})`);
+          }
+        } else if (data?.success === true && data?.verified !== false) {
+          return data;
+        } else {
+          throw new Error(data?.error || 'Payment signature verification failed.');
+        }
+      }
+    } catch (err) {
+      if (err?.name === 'TypeError') {
+        shouldTryEdgeFallback = true;
+      } else if (!shouldTryEdgeFallback) {
+        throw err;
+      }
+    }
+
+    if (shouldTryEdgeFallback) {
+      const { data, error } = await withTimeout(
+        supabase.functions.invoke('verify-razorpay-payment', {
+          body: requestBody,
+        }),
+        15000
+      );
+      if (error) {
+        throw new Error(error.message || 'Payment signature verification failed.');
+      }
+      if (!data?.success || data?.verified === false) {
+        throw new Error(data?.error || 'Payment signature verification failed.');
+      }
+      return data;
+    }
+
+    throw new Error('Unable to verify payment. Verification backend is unavailable.');
   },
 
   async verifyAndSaveOrder(payload) {
+    const isSimulated = payload.simulated === true;
+    const rzpResp = payload.razorpayResponse || {};
+
+    if (!isSimulated) {
+      await this.verifyRazorpaySignature({
+        razorpay_order_id: rzpResp.razorpay_order_id,
+        razorpay_payment_id: rzpResp.razorpay_payment_id,
+        razorpay_signature: rzpResp.razorpay_signature,
+        db_order_id: payload.db_order_id,
+      });
+    }
+
     const rawItems = payload.cartItems || payload.items || [];
     const items = rawItems.map((it) => {
       const prod = it.product || it;
@@ -391,14 +353,19 @@ export const checkoutService = {
       discount_amount: discount,
       discount: discount,
       coupon_code: couponCode,
-      cod_fee: 0,
       total: total,
       total_amount: total,
-      payment_method: 'prepaid',
+      payment_method:
+        payload.payment_method ||
+        (payload.razorpayResponse?.razorpay_payment_id &&
+        !String(payload.razorpayResponse.razorpay_payment_id).startsWith('sim-pay-')
+          ? 'razorpay'
+          : 'prepaid'),
       status: 'paid',
       shipping_address: shipping,
       razorpay_payment_id: payload.razorpayResponse?.razorpay_payment_id || null,
       razorpay_order_id: payload.razorpayResponse?.razorpay_order_id || null,
+      razorpay_signature: payload.razorpayResponse?.razorpay_signature || null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -417,7 +384,10 @@ export const checkoutService = {
       coupon: payload.coupon || (couponCode ? { code: couponCode } : null),
       total: total,
       total_amount: total,
-      paymentMethod: 'Online Payment (Prepaid)',
+      paymentMethod:
+        dbInsertPayload.payment_method === 'razorpay'
+          ? 'Razorpay Online (Verified)'
+          : 'Online Payment (Prepaid)',
       payment_id: payload.razorpayResponse?.razorpay_payment_id || 'PAY_' + Date.now(),
       customer_name: shipping.name || '',
       customer_email: shipping.email || '',
@@ -446,38 +416,30 @@ export const checkoutService = {
       couponService.recordCouponUsage(couponCode).catch(() => {});
     }
 
-    // 5. Cloud sync to Supabase orders table & profiles table
+    // 5. Cloud sync to Supabase orders table
+    // NOTE: Do NOT chain .select() so guest/anon orders succeed under insert-only RLS.
     try {
-      const { data: dbData, error: dbErr } = await withTimeout(
-        supabase.from('orders').insert(dbInsertPayload).select().maybeSingle(),
-        5000
+      const { error: dbErr } = await withTimeout(
+        supabase.from('orders').insert(dbInsertPayload),
+        6000
       );
       if (dbErr) {
         console.warn('[Checkout] Supabase orders insert error:', dbErr.message);
-      }
-      if (shipping.email) {
-        const custProf = {
-          name: shipping.name || 'Customer',
-          email: shipping.email.toLowerCase().trim(),
-          phone: shipping.phone || '',
-          address: shipping,
-          role: 'user',
-          updated_at: new Date().toISOString(),
-        };
-        if (userId) custProf.id = userId;
-        supabase.from('profiles').upsert(custProf).catch(() => {});
+        orderData.cloudSyncError = dbErr.message;
+      } else {
+        orderData.cloudSynced = true;
       }
     } catch (err) {
       console.warn('[Checkout] Supabase orders insert notice:', err?.message);
+      orderData.cloudSyncError = err?.message || 'Network timeout';
     }
 
     // 6. Simultaneously dispatch order emails to both Customer and Admin
     try {
-      sendOrderConfirmationEmails(orderData).catch((mailErr) => {
-        console.warn('[Checkout] Background email send notice:', mailErr?.message);
-      });
-    } catch (err) {
-      console.warn('[Checkout] Email trigger notice:', err);
+      const emailResult = await withTimeout(sendOrderConfirmationEmails(orderData), 20000);
+      orderData.emailNotification = emailResult;
+    } catch (mailErr) {
+      console.warn('[Checkout] Order email dispatch notice:', mailErr?.message || mailErr);
     }
 
     // 7. Cache and record order locally

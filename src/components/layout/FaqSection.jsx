@@ -67,7 +67,7 @@ export const FAQ_DATA = [
           <li className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-[#DFC18A]" />
             <span><strong className="text-[#DFC18A] font-medium">Email:</strong>{' '}
-              <a href="mailto:isaitarang9@gmail.com" className="text-[#DFC18A] hover:underline underline-offset-2">isaitarang9@gmail.com</a>
+              <a href="mailto:isaitarangind@gmail.com" className="text-[#DFC18A] hover:underline underline-offset-2">isaitarangind@gmail.com</a>
             </span>
           </li>
           <li className="flex items-center gap-2">
@@ -96,17 +96,7 @@ export const FAQ_DATA = [
     category: 'Payments',
     answer: (
       <>
-        We accept payments through <strong className="text-[#DFC18A] font-medium">Google Pay (GPay)</strong> and <strong className="text-[#DFC18A] font-medium">bank transfer</strong>. Payment details will be shared during order confirmation. Orders will be processed after payment verification.
-      </>
-    ),
-  },
-  {
-    id: 8,
-    question: 'Is Cash on Delivery (COD) available?',
-    category: 'Payments',
-    answer: (
-      <>
-        Currently, <strong className="text-[#DFC18A] font-medium">we do not offer Cash on Delivery (COD)</strong>. All orders must be prepaid through our accepted payment methods.
+        We accept online payments only via <strong className="text-[#DFC18A] font-medium">UPI, Credit/Debit Cards, and Netbanking</strong> through our secure Razorpay checkout. Cash on Delivery is not available.
       </>
     ),
   },

@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabaseClient';
+import { getSupabaseClient } from '../lib/supabaseClient';
 
 const COUPONS_STORAGE_KEY = 'isai_store_coupons';
 
@@ -31,7 +31,7 @@ export const couponService = {
   async getAllCoupons() {
     try {
       const res = await withTimeout(
-        supabase
+        getSupabaseClient()
           .from('coupons')
           .select('*')
           .order('expires_at', { ascending: true }),
@@ -69,7 +69,7 @@ export const couponService = {
     // Save to cloud asynchronously
     try {
       withTimeout(
-        supabase.from('coupons').upsert(newCoupon),
+        getSupabaseClient().from('coupons').upsert(newCoupon),
         800
       ).catch(() => {});
     } catch {}
@@ -84,7 +84,7 @@ export const couponService = {
 
     try {
       withTimeout(
-        supabase.from('coupons').delete().eq('id', id),
+        getSupabaseClient().from('coupons').delete().eq('id', id),
         800
       ).catch(() => {});
     } catch {}
@@ -148,7 +148,7 @@ export const couponService = {
         saveLocalCoupons(current);
 
         withTimeout(
-          supabase.from('coupons').update({ used_count: current[idx].used_count }).eq('id', current[idx].id),
+          getSupabaseClient().from('coupons').update({ used_count: current[idx].used_count }).eq('id', current[idx].id),
           1000
         ).catch(() => {});
       }

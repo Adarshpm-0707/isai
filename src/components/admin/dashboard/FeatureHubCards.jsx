@@ -52,12 +52,14 @@ export default function FeatureHubCards({ stats }) {
             Profit &amp; Loss Accounts &amp; Ledger
           </h2>
           <p className="text-xs text-[#D1D5DB] leading-relaxed">
-            Analyze precise margins, manufacturing cost deductions, online vs COD splits, and download monthly statements.
+            Analyze product-rate profit, unit quantities, cost deductions, and daily selling reports with shipping charges excluded.
           </p>
         </div>
         <div className="mt-5 pt-3 border-t border-[#D4AF37]/20 flex items-center justify-between flex-wrap gap-2">
           <span className="text-xs text-[#D4AF37] font-medium">
-            Est. Net Profit: ₹{stats.estimatedProfit.toLocaleString('en-IN')}
+            Net Profit (Excl. Shipping): {stats.estimatedProfit < 0
+              ? `-₹${Math.abs(stats.estimatedProfit).toLocaleString('en-IN')}`
+              : `₹${stats.estimatedProfit.toLocaleString('en-IN')}`}
           </span>
           <Link
             to="/admin/profit-loss"

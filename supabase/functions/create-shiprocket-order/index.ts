@@ -62,7 +62,7 @@ serve(async (req: Request) => {
         units: item.qty,
         selling_price: item.price,
       })),
-      payment_method: order.payment_method === "cod" ? "COD" : "Prepaid",
+      payment_method: "Prepaid",
       sub_total: order.total,
       length: 10,
       breadth: 10,
@@ -94,7 +94,7 @@ serve(async (req: Request) => {
       .update({
         shiprocket_order_id: shiprocketOrderId,
         shiprocket_shipment_id: shipmentId,
-        status: order.payment_method === "cod" ? "confirmed" : "processing",
+        status: "processing",
       })
       .eq("id", order_id);
 

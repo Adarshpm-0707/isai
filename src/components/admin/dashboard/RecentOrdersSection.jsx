@@ -9,7 +9,7 @@ import {
   Eye,
   Trash2,
 } from 'lucide-react';
-import { getItemDetails } from '../../../utils/orderHelpers';
+import { getItemDetails, getOrderPayableExclShipping } from '../../../utils/orderHelpers';
 
 const STATUS_FILTERS = ['ALL', 'PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
 
@@ -185,9 +185,7 @@ export default function RecentOrdersSection({
                     <td className="py-3.5 px-4 align-top">
                       <div className="space-y-1">
                         <span className="block text-[11px] font-bold uppercase text-[#FFFFFF]">
-                          {ord.payment_method === 'cod' || ord.payment_method === 'COD'
-                            ? 'Cash on Delivery'
-                            : 'Online Payment'}
+                          Online Payment
                         </span>
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
@@ -202,10 +200,10 @@ export default function RecentOrdersSection({
                       </div>
                     </td>
 
-                    {/* Total Amount */}
+                    {/* Total Amount (Excl. Shipping) */}
                     <td className="py-3.5 px-4 font-mono font-bold text-[#D4AF37] text-sm align-top whitespace-nowrap">
                       <div>
-                        <span>₹{Number(ord.total || ord.total_amount || 0).toLocaleString('en-IN')}</span>
+                        <span>₹{getOrderPayableExclShipping(ord).toLocaleString('en-IN')}</span>
                         {(Number(ord.discount || ord.discount_amount || 0) > 0 || ord.coupon_code) && (
                           <p className="text-[10px] text-emerald-400 font-sans font-normal mt-0.5 flex items-center gap-1">
                             <span className="font-mono bg-emerald-950/80 px-1 py-0.2 rounded border border-emerald-500/30">

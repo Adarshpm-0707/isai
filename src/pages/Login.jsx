@@ -9,20 +9,19 @@ import { FloralOrnament } from '../components/reusable/FloralOrnament';
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { loginWithGoogle, user, role } = useAuth();
+  const { loginWithGoogle, user } = useAuth();
 
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const from = location.state?.from?.pathname;
+  const rawFrom = location.state?.from?.pathname;
+  const from = rawFrom && !rawFrom.startsWith('/admin') ? rawFrom : '/';
 
   useEffect(() => {
     if (user) {
-      if (from) navigate(from, { replace: true });
-      else if (role === 'admin') navigate('/admin', { replace: true });
-      else navigate('/', { replace: true });
+      navigate(from, { replace: true });
     }
-  }, [user, role, navigate, from]);
+  }, [user, navigate, from]);
 
   const handleGoogleSignIn = async () => {
     setError(null);

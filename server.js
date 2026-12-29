@@ -2,7 +2,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import nodemailer from 'nodemailer';
+import { dispatchOrderEmails, getEmailConfig } from './server/emailDispatcher.js';
+import { createRazorpayOrder, verifyRazorpayPayment } from './server/razorpay.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -152,11 +153,21 @@ const server = http.createServer(async (req, res) => {
   // Healthcheck endpoint
   if (pathname === '/api/health') {
     const orders = readJsonFile(ORDERS_FILE, []);
+    const emailCfg = getEmailConfig(__dirname);
     return sendJson(res, 200, {
       status: 'ok',
       service: 'isai-tarang-unified-server',
       timestamp: new Date().toISOString(),
       ordersCount: Array.isArray(orders) ? orders.length : 0,
+      emailConfigured: emailCfg.hasSmtp || emailCfg.hasResend,
+      emailProvider: emailCfg.hasSmtp
+        ? emailCfg.smtpHost
+          ? 'custom_smtp'
+          : 'gmail_smtp'
+        : emailCfg.hasResend
+        ? 'resend'
+        : 'none',
+      adminEmail: emailCfg.adminEmail,
     });
   }
 
@@ -261,94 +272,66 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // POST /api/create-order (Create Razorpay order)
+  if (pathname === '/api/create-order') {
+    if (req.method !== 'POST') {
+      return sendJson(res, 405, { error: 'Method Not Allowed' });
+    }
+    let body = {};
+    try {
+      body = await parseBody(req);
+    } catch {
+      return sendJson(res, 400, { error: 'Invalid JSON request body' });
+    }
+    try {
+      const { statusCode, body: resultBody } = await createRazorpayOrder(body, __dirname);
+      return sendJson(res, statusCode, resultBody);
+    } catch (err) {
+      return sendJson(res, 500, { error: err?.message || 'Failed to create Razorpay order' });
+    }
+  }
+
+  // POST /api/verify-payment (Verify Razorpay payment signature)
+  if (pathname === '/api/verify-payment') {
+    if (req.method !== 'POST') {
+      return sendJson(res, 405, { error: 'Method Not Allowed' });
+    }
+    let body = {};
+    try {
+      body = await parseBody(req);
+    } catch {
+      return sendJson(res, 400, { success: false, verified: false, error: 'Invalid JSON request body' });
+    }
+    try {
+      const { statusCode, body: resultBody } = verifyRazorpayPayment(body, __dirname);
+      return sendJson(res, statusCode, resultBody);
+    } catch (err) {
+      return sendJson(res, 500, {
+        success: false,
+        verified: false,
+        error: err?.message || 'Failed to verify payment',
+      });
+    }
+  }
+
   // POST /api/send-order-email
   if (pathname === '/api/send-order-email' && req.method === 'POST') {
     try {
       const body = await parseBody(req);
-      const { to, subject, html, type, order } = body;
-      console.log(`[Server API] Order Email (${type || 'notification'}) dispatch to ${to}: ${subject}`);
+      const targetList = Array.isArray(body?.emails)
+        ? body.emails.map((m) => `${m.type || 'email'}->${m.to}`).join(', ')
+        : `${body?.type || 'notification'}->${body?.to || 'unknown'}`;
+      console.log(`[Server API] Order Email dispatch [${targetList}]`);
 
-      const gmailUser = process.env.GMAIL_USER || 'isaitarang9@gmail.com';
-      const gmailAppPassword =
-        process.env.GMAIL_APP_PASSWORD ||
-        process.env.VITE_GMAIL_APP_PASSWORD ||
-        process.env.SMTP_PASS;
-      const resendApiKey = process.env.RESEND_API_KEY || process.env.VITE_RESEND_API_KEY;
-
-      // 1. Try Gmail SMTP with Nodemailer
-      if (gmailAppPassword) {
-        try {
-          const cleanPass = String(gmailAppPassword).replace(/\s+/g, '');
-          const transporter = nodemailer.createTransport({
-            service: 'gmail',
-            auth: {
-              user: gmailUser,
-              pass: cleanPass,
-            },
-          });
-
-          const info = await transporter.sendMail({
-            from: `"Isai Tarang Sarees" <${gmailUser}>`,
-            to: to,
-            subject: subject,
-            html: html,
-          });
-
-          console.log(`[Server API] ✅ Gmail SMTP delivered to ${to} (MessageId: ${info.messageId})`);
-          return sendJson(res, 200, {
-            success: true,
-            provider: 'gmail_smtp',
-            messageId: info.messageId,
-            recipient: to,
-          });
-        } catch (smtpErr) {
-          console.error(`[Server API] ❌ Gmail SMTP error:`, smtpErr.message);
-          return sendJson(res, 500, {
-            success: false,
-            provider: 'gmail_smtp',
-            error: smtpErr.message,
-          });
-        }
+      const { statusCode, body: resultBody } = await dispatchOrderEmails(body, __dirname);
+      if (resultBody.success) {
+        console.log(`[Server API] ✅ Email(s) delivered via ${resultBody.provider}`);
+      } else if (resultBody.simulated) {
+        console.warn(`[Server API] ⚠️ ${resultBody.warning}`);
+      } else {
+        console.error(`[Server API] ❌ Email dispatch failed:`, resultBody.error);
       }
-
-      // 2. Try Resend API
-      if (resendApiKey) {
-        try {
-          const resendResp = await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${resendApiKey}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              from: 'Isai Tarang Sarees <onboarding@resend.dev>',
-              to: [to],
-              subject,
-              html,
-            }),
-          });
-          const resendData = await resendResp.json();
-          if (resendData.error) {
-            console.error(`[Server API] ❌ Resend error:`, resendData.error);
-            return sendJson(res, 400, { success: false, provider: 'resend', error: resendData.error });
-          }
-          console.log(`[Server API] ✅ Resend delivered to ${to} (ID: ${resendData.id})`);
-          return sendJson(res, 200, { success: true, provider: 'resend', data: resendData });
-        } catch (resendErr) {
-          console.error(`[Server API] ❌ Resend error:`, resendErr.message);
-          return sendJson(res, 500, { success: false, provider: 'resend', error: resendErr.message });
-        }
-      }
-
-      // 3. No credentials configured in .env
-      console.warn(`[Server API] ⚠️ No email credentials found in .env (GMAIL_APP_PASSWORD or RESEND_API_KEY). Real email was not delivered.`);
-      return sendJson(res, 200, {
-        success: false,
-        simulated: true,
-        warning: 'No email service credentials configured in .env. Please configure GMAIL_APP_PASSWORD or RESEND_API_KEY to send real emails.',
-        recipient: to,
-        orderId: order?.order_id || order?.id,
-      });
+      return sendJson(res, statusCode, resultBody);
     } catch (err) {
       return sendJson(res, 500, { success: false, error: err.message });
     }

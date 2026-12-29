@@ -1,6 +1,7 @@
 import React, { useState, useRef, useImperativeHandle, forwardRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Sparkles, ShoppingBag, Zap, Star, Check, ArrowRight } from 'lucide-react';
+import { Sparkles, ShoppingBag, Zap, Star, Check, ArrowRight } from 'lucide-react';
+import GalleryArrowButton from '../reusable/GalleryArrowButton';
 import { Link, useNavigate } from 'react-router-dom';
 import useCart from '../../hooks/useCart';
 import { getProductImage } from '../../utils/productHelpers';
@@ -406,16 +407,14 @@ export const ElasticReel = forwardRef(function ElasticReel(
       {/* ── NAVIGATION CONTROLS & DOCK INDICATORS ── */}
       <div className="flex items-center justify-between mt-4 sm:mt-5 px-1 sm:px-2">
         {/* Previous Button */}
-        <button
-          type="button"
+        <GalleryArrowButton
+          direction="prev"
+          size="sm"
           onClick={() => {
             setActiveIndex((prev) => (prev === null ? items.length - 1 : (prev - 1 + items.length) % items.length));
           }}
-          aria-label="Previous saree"
-          className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#DFC18A]/40 bg-[#1A100C]/90 hover:bg-[#DFC18A] hover:text-[#120B09] text-[#DFC18A] flex items-center justify-center transition-all duration-300 shadow-md cursor-pointer active:scale-90"
-        >
-          <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-        </button>
+          ariaLabel="Previous saree"
+        />
 
         {/* Center Dots */}
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -435,16 +434,14 @@ export const ElasticReel = forwardRef(function ElasticReel(
         </div>
 
         {/* Next Button */}
-        <button
-          type="button"
+        <GalleryArrowButton
+          direction="next"
+          size="sm"
           onClick={() => {
             setActiveIndex((prev) => (prev === null ? 0 : (prev + 1) % items.length));
           }}
-          aria-label="Next saree"
-          className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#DFC18A]/40 bg-[#1A100C]/90 hover:bg-[#DFC18A] hover:text-[#120B09] text-[#DFC18A] flex items-center justify-center transition-all duration-300 shadow-md cursor-pointer active:scale-90"
-        >
-          <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
-        </button>
+          ariaLabel="Next saree"
+        />
       </div>
     </div>
   );

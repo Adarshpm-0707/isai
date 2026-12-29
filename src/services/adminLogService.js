@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabaseClient';
+import { supabaseAdmin, getSupabaseClient, createEphemeralAuthClient } from '../lib/supabaseClient';
 
 const withTimeout = (promise, ms = 5000) => {
   let timer;
@@ -33,12 +33,13 @@ export const adminLogService = {
 
     // Cloud fire-and-forget
     try {
-      const fastAuth = withTimeout(supabase.auth.getUser(), 400).catch(() => ({ data: { user: null } }));
+      const client = getSupabaseClient();
+      const fastAuth = withTimeout(client.auth.getUser(), 400).catch(() => ({ data: { user: null } }));
       const { data } = await fastAuth;
       const user = data?.user;
 
       withTimeout(
-        supabase.from('admin_logs').insert({
+        client.from('admin_logs').insert({
           actor_id: user?.id || null,
           action,
           target_table: targetTable,
@@ -56,7 +57,7 @@ export const adminLogService = {
     let dbLogs = [];
     try {
       const res = await withTimeout(
-        supabase
+        supabaseAdmin
           .from('admin_logs')
           .select('*, actor:profiles(name, email)')
           .order('created_at', { ascending: false })
@@ -79,7 +80,7 @@ export const adminLogService = {
     let dbAdmins = [];
     try {
       const { data } = await withTimeout(
-        supabase
+        supabaseAdmin
           .from('profiles')
           .select('*')
           .eq('role', 'admin')
@@ -91,12 +92,11 @@ export const adminLogService = {
       console.warn('Supabase DB admin query notice:', err.message);
     }
 
-    let localUsers = [];
+    let localAdmins = [];
     try {
-      localUsers = JSON.parse(localStorage.getItem('isai_registered_users') || '[]');
+      localAdmins = JSON.parse(localStorage.getItem('isai_registered_admins') || '[]');
     } catch (e) {}
 
-    const localAdmins = localUsers.filter(u => u.role === 'admin');
     const combinedMap = new Map();
 
     dbAdmins.forEach(adm => {
@@ -115,10 +115,11 @@ export const adminLogService = {
   async createAdminUser({ email, password, name, phone }) {
     let authData = null;
     let authUserId = 'admin_' + Date.now();
+    const ephemeralClient = createEphemeralAuthClient();
 
     try {
       const res = await withTimeout(
-        supabase.auth.signUp({
+        ephemeralClient.auth.signUp({
           email,
           password,
           options: {
@@ -148,7 +149,7 @@ export const adminLogService = {
     try {
       withTimeout(
         Promise.allSettled([
-          supabase.from('profiles').upsert({
+          supabaseAdmin.from('profiles').upsert({
             id: authUserId,
             email,
             name,
@@ -157,7 +158,7 @@ export const adminLogService = {
             is_active: true,
             updated_at: newAdminRecord.updated_at,
           }),
-          supabase.from('users').upsert({
+          supabaseAdmin.from('users').upsert({
             id: authUserId,
             email,
             name,
@@ -172,14 +173,14 @@ export const adminLogService = {
     }
 
     try {
-      const localUsers = JSON.parse(localStorage.getItem('isai_registered_users') || '[]');
-      const existingIdx = localUsers.findIndex(u => u.email?.toLowerCase() === email.toLowerCase());
+      const localAdmins = JSON.parse(localStorage.getItem('isai_registered_admins') || '[]');
+      const existingIdx = localAdmins.findIndex(u => u.email?.toLowerCase() === email.toLowerCase());
       if (existingIdx >= 0) {
-        localUsers[existingIdx] = { ...localUsers[existingIdx], ...newAdminRecord };
+        localAdmins[existingIdx] = { ...localAdmins[existingIdx], ...newAdminRecord };
       } else {
-        localUsers.unshift(newAdminRecord);
+        localAdmins.unshift(newAdminRecord);
       }
-      localStorage.setItem('isai_registered_users', JSON.stringify(localUsers));
+      localStorage.setItem('isai_registered_admins', JSON.stringify(localAdmins));
     } catch (e) {}
 
     this.logAction('CREATE_ADMIN', 'profiles', authUserId, { email, name }).catch(() => {});
@@ -189,18 +190,18 @@ export const adminLogService = {
   async deleteAdminUser(userId, email) {
     try {
       if (userId) {
-        withTimeout(supabase.from('profiles').delete().eq('id', userId), 800).catch(() => {});
-        withTimeout(supabase.from('users').delete().eq('id', userId), 800).catch(() => {});
+        withTimeout(supabaseAdmin.from('profiles').delete().eq('id', userId), 800).catch(() => {});
+        withTimeout(supabaseAdmin.from('users').delete().eq('id', userId), 800).catch(() => {});
       }
       if (email) {
-        withTimeout(supabase.from('profiles').delete().eq('email', email), 800).catch(() => {});
-        withTimeout(supabase.from('users').delete().eq('email', email), 800).catch(() => {});
+        withTimeout(supabaseAdmin.from('profiles').delete().eq('email', email), 800).catch(() => {});
+        withTimeout(supabaseAdmin.from('users').delete().eq('email', email), 800).catch(() => {});
       }
 
       try {
-        const localUsers = JSON.parse(localStorage.getItem('isai_registered_users') || '[]');
-        const updated = localUsers.filter(u => u.id !== userId && u.email?.toLowerCase() !== email?.toLowerCase());
-        localStorage.setItem('isai_registered_users', JSON.stringify(updated));
+        const localAdmins = JSON.parse(localStorage.getItem('isai_registered_admins') || '[]');
+        const updated = localAdmins.filter(u => u.id !== userId && u.email?.toLowerCase() !== email?.toLowerCase());
+        localStorage.setItem('isai_registered_admins', JSON.stringify(updated));
       } catch (e) {}
 
       this.logAction('DELETE_ADMIN', 'profiles', userId, { email }).catch(() => {});
@@ -214,7 +215,7 @@ export const adminLogService = {
     let data = null;
     try {
       const res = await withTimeout(
-        supabase
+        supabaseAdmin
           .from('profiles')
           .update({ is_active: isActive })
           .eq('id', userId)
@@ -226,11 +227,11 @@ export const adminLogService = {
     } catch {}
 
     try {
-      const localUsers = JSON.parse(localStorage.getItem('isai_registered_users') || '[]');
-      const found = localUsers.find(u => u.id === userId);
+      const localAdmins = JSON.parse(localStorage.getItem('isai_registered_admins') || '[]');
+      const found = localAdmins.find(u => u.id === userId);
       if (found) {
         found.is_active = isActive;
-        localStorage.setItem('isai_registered_users', JSON.stringify(localUsers));
+        localStorage.setItem('isai_registered_admins', JSON.stringify(localAdmins));
       }
     } catch (e) {}
 
@@ -241,7 +242,7 @@ export const adminLogService = {
   async getPaymentSettings() {
     try {
       const res = await withTimeout(
-        supabase
+        supabaseAdmin
           .from('payment_settings')
           .select('*')
           .limit(1)
@@ -274,7 +275,7 @@ export const adminLogService = {
 
     try {
       withTimeout(
-        supabase.from('payment_settings').upsert({
+        supabaseAdmin.from('payment_settings').upsert({
           id: 'default_payment_gateway',
           ...payload,
         }),

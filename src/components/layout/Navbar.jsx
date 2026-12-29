@@ -1,32 +1,61 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Heart, ShoppingBag, User, Settings } from 'lucide-react';
+import { Heart, ShoppingBag, User } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import useCart from '../../hooks/useCart';
 import useWishlist from '../../hooks/useWishlist';
 import BrandLogo from '../reusable/BrandLogo';
 import MobileMenu from './MobileMenu';
 import navbarBg from '../../assets/navbarbg.png';
+import navbarMobileLogo from '../../assets/isai_logo_mobile.png';
 
 export default function Navbar() {
-  const { user, role, logout } = useAuth();
+  const { user, logout } = useAuth();
   const { cartCount } = useCart();
   const { wishlistCount } = useWishlist();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const lastScrollYRef = useRef(0);
 
   useEffect(() => {
     let ticking = false;
     let lastScrolled = false;
+    let lastHidden = false;
+    lastScrollYRef.current = Math.max(0, window.scrollY);
+
     const handleScroll = () => {
       if (!ticking) {
         window.requestAnimationFrame(() => {
-          const isScrolled = window.scrollY > 20;
+          const currentY = Math.max(0, window.scrollY);
+          const isScrolled = currentY > 20;
           if (isScrolled !== lastScrolled) {
             lastScrolled = isScrolled;
             setScrolled(isScrolled);
           }
+
+          const delta = currentY - lastScrollYRef.current;
+          if (currentY <= 80) {
+            if (lastHidden) {
+              lastHidden = false;
+              setHidden(false);
+            }
+            lastScrollYRef.current = currentY;
+          } else if (delta > 8 && currentY > 100) {
+            if (!lastHidden) {
+              lastHidden = true;
+              setHidden(true);
+            }
+            lastScrollYRef.current = currentY;
+          } else if (delta < -8) {
+            if (lastHidden) {
+              lastHidden = false;
+              setHidden(false);
+            }
+            lastScrollYRef.current = currentY;
+          }
+
           ticking = false;
         });
         ticking = true;
@@ -35,6 +64,8 @@ export default function Navbar() {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  const isNavbarHidden = hidden && !mobileOpen;
 
   const navItems = [
     { to: '/', label: 'Home' },
@@ -47,17 +78,34 @@ export default function Navbar() {
     <>
       {/* ── MAIN HEADER NAVBAR ── */}
       <header
-        className={`sticky top-0 z-40 transition-all duration-300 font-sans bg-cover bg-center bg-no-repeat ${
+        className={`sticky top-0 z-40 transition-[transform,box-shadow,border-color] duration-300 ease-out will-change-transform font-sans ${
+          isNavbarHidden ? '-translate-y-full pointer-events-none' : 'translate-y-0'
+        } ${
           scrolled
-            ? 'border-b border-[#F6D18A]/45 shadow-[0_6px_28px_rgba(0,0,0,0.85)] py-1'
-            : 'border-b border-[#F6D18A]/35 py-1.5'
+            ? 'border-b border-[#F6D18A]/45 shadow-[0_6px_28px_rgba(0,0,0,0.85)]'
+            : 'border-b border-[#F6D18A]/35'
         }`}
-        style={{
-          backgroundImage: `url(${navbarBg})`,
-        }}
       >
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-[60px] sm:h-[68px] lg:h-[80px]">
+        {/* Subtle dark shade on navbar bg image (matches vibrant crimson glow without dimming logo or controls) */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+          <div
+            className="w-full h-full bg-cover bg-top bg-no-repeat"
+            style={{
+              backgroundImage: `url(${navbarBg})`,
+              filter: 'brightness(0.88) contrast(1.06) saturate(1.05)',
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.12) 28%, rgba(0, 0, 0, 0.18) 50%, rgba(0, 0, 0, 0.16) 72%, rgba(0, 0, 0, 0.36) 100%)',
+            }}
+          />
+        </div>
+
+        <div className="relative z-10 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-[78px] sm:h-[86px] lg:h-[94px]">
 
             {/* ── 1. LEFT: MOBILE HAMBURGER + DESKTOP NAV LINKS ── */}
             <div className="flex-1 flex items-center justify-start gap-3 sm:gap-4 lg:gap-6 min-w-0">
@@ -119,18 +167,30 @@ export default function Navbar() {
 
             {/* ── 2. CENTER: MATHEMATICALLY BALANCED BRAND LOGO ── */}
             <div className="shrink-0 flex items-center justify-center px-2">
-              <BrandLogo
-                to="/"
-                imgClassName="h-[52px] xs:h-[56px] sm:h-[64px] lg:h-[72px] xl:h-[80px]"
-              />
+              {/* Mobile & Tablet Logo (enlarged for mobile view) */}
+              <div className="lg:hidden flex items-center justify-center">
+                <BrandLogo
+                  to="/"
+                  src={navbarMobileLogo}
+                  imgClassName="h-[74px] sm:h-[82px]"
+                />
+              </div>
+
+              {/* Desktop Logo */}
+              <div className="hidden lg:flex items-center justify-center">
+                <BrandLogo
+                  to="/"
+                  imgClassName="lg:h-[86px] xl:h-[94px]"
+                />
+              </div>
             </div>
 
-            {/* ── 3. RIGHT: WISHLIST, ACCOUNT, CART, ADMIN ── */}
+            {/* ── 3. RIGHT: WISHLIST, ACCOUNT, CART ── */}
             <div className="flex-1 flex items-center justify-end gap-2 sm:gap-2.5 xl:gap-3 min-w-0">
-              {/* Wishlist Button (Mobile, Tablet & Desktop) */}
+              {/* Wishlist Button (Tablet & Desktop) */}
               <Link
                 to="/wishlist"
-                className="flex w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#1C120E]/85 border border-[#35221B] hover:border-[#DFC18A]/50 items-center justify-center text-white hover:text-[#DFC18A] transition-all cursor-pointer relative shrink-0 shadow-sm"
+                className="hidden sm:flex w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#1C120E]/85 border border-[#35221B] hover:border-[#DFC18A]/50 items-center justify-center text-white hover:text-[#DFC18A] transition-all cursor-pointer relative shrink-0 shadow-sm"
                 aria-label="Wishlist"
                 title="Wishlist"
               >
@@ -164,20 +224,6 @@ export default function Navbar() {
                   {cartCount || 0}
                 </span>
               </Link>
-
-              {/* Admin Button (if user is admin) */}
-              {user && (role === 'admin' || role === 'superadmin') && (
-                <Link
-                  to="/admin"
-                  className="hidden md:flex items-center gap-1.5 h-9 sm:h-10 px-3 rounded-xl text-xs text-[#DFC18A] border border-[#DFC18A]/40 bg-[#1F1410] hover:bg-[#DFC18A]/10 transition-colors shadow-sm shrink-0"
-                  title="Admin Dashboard"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span className="font-semibold text-[11px] uppercase tracking-wider">
-                    Admin
-                  </span>
-                </Link>
-              )}
             </div>
 
           </div>
@@ -189,7 +235,6 @@ export default function Navbar() {
         isOpen={mobileOpen}
         onClose={() => setMobileOpen(false)}
         user={user}
-        role={role}
         cartCount={cartCount}
         logout={logout}
       />

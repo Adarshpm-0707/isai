@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabaseClient';
+import { getSupabaseClient } from '../lib/supabaseClient';
 import { syncLocalhostData } from './dataSyncService';
 import { productService } from './productService';
 
@@ -85,7 +85,7 @@ export const orderService = {
     // 1. Fetch live orders from Supabase
     try {
       const res = await withTimeout(
-        supabase.from('orders').select('*').order('created_at', { ascending: false }),
+        getSupabaseClient().from('orders').select('*').order('created_at', { ascending: false }),
         5000
       );
       if (res?.data && Array.isArray(res.data)) {
@@ -146,8 +146,9 @@ export const orderService = {
 
   async getAllOrders({ status = null, page = 1, limit = 100 } = {}) {
     // 1. Fetch live orders from Supabase
+    let fetchError = null;
     try {
-      let query = supabase.from('orders').select('*', { count: 'exact' });
+      let query = getSupabaseClient().from('orders').select('*', { count: 'exact' });
       if (status && status !== 'all') {
         query = query.eq('status', status);
       }
@@ -155,8 +156,11 @@ export const orderService = {
       const to = from + limit - 1;
       query = query.order('created_at', { ascending: false }).range(from, to);
 
-      const res = await withTimeout(query, 5000);
-      if (res?.data && Array.isArray(res.data)) {
+      const res = await withTimeout(query, 6000);
+      if (res?.error) {
+        fetchError = res.error.message;
+        console.warn('Supabase orders fetch error:', res.error.message);
+      } else if (res?.data && Array.isArray(res.data)) {
         const cloudOrders = cleanOrders(res.data);
         saveLocalOrders(cloudOrders);
         return {
@@ -164,10 +168,12 @@ export const orderService = {
           total: res.count !== null && res.count !== undefined ? res.count : cloudOrders.length,
           page,
           totalPages: Math.ceil((res.count || cloudOrders.length) / limit) || 1,
+          error: null,
         };
       }
     } catch (e) {
-      console.warn('Supabase orders fetch notice:', e?.message);
+      fetchError = e?.message || 'Network timeout';
+      console.warn('Supabase orders fetch notice:', fetchError);
     }
 
     // 2. Offline fallback to local orders
@@ -186,6 +192,7 @@ export const orderService = {
       total,
       page,
       totalPages: Math.ceil(total / limit) || 1,
+      error: fetchError,
     };
   },
 
@@ -204,7 +211,7 @@ export const orderService = {
     // 1. Update Supabase
     try {
       await withTimeout(
-        supabase
+        getSupabaseClient()
           .from('orders')
           .update(updates)
           .or(`id.eq.${orderId},order_id.eq.${orderId}`),
@@ -262,7 +269,7 @@ export const orderService = {
         : `order_id.eq.${order_id}`;
 
       await withTimeout(
-        supabase.from('orders').delete().or(targetQuery),
+        getSupabaseClient().from('orders').delete().or(targetQuery),
         5000
       );
     } catch (err) {

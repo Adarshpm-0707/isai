@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Download, ShoppingBag, ClipboardList } from 'lucide-react';
+import { Download, ShoppingBag, ClipboardList } from 'lucide-react';
 import { motion } from 'framer-motion';
-import isaiLogo from '../assets/isai_logo.png';
-import BrandLogo from '../components/reusable/BrandLogo';
+import isaiLogo from '../assets/isai_tarango_circle_transparent.png';
 import { FloralOrnament } from '../components/reusable/FloralOrnament';
 import { printOrderInvoice } from '../utils/orderReportUtils';
 import { getItemDetails } from '../utils/orderHelpers';
@@ -12,12 +11,9 @@ export default function OrderSuccess() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Try retrieving order from location state, then sessionStorage fallback
-  const resolvedState = (() => {
+  // Try retrieving order from location state, then sessionStorage fallback (memoized to avoid re-parsing every render)
+  const resolvedState = useMemo(() => {
     if (location.state && (location.state.orderId || location.state.order)) {
-      try {
-        sessionStorage.setItem('isai_last_order', JSON.stringify(location.state));
-      } catch {}
       return location.state;
     }
     try {
@@ -25,13 +21,22 @@ export default function OrderSuccess() {
       if (cached) return JSON.parse(cached);
     } catch {}
     return location.state || {};
-  })();
+  }, [location.state]);
+
+  useEffect(() => {
+    if (location.state && (location.state.orderId || location.state.order)) {
+      try {
+        sessionStorage.setItem('isai_last_order', JSON.stringify(location.state));
+      } catch {}
+    }
+  }, [location.state]);
 
   const orderState = resolvedState || {};
   const order = orderState.order || {};
   const orderId = orderState.orderId || order.id || order.order_id || order.orderId;
   const totalAmount = Number(orderState.totalAmount ?? order.total_amount ?? order.total ?? 0);
-  const items = orderState.items || order.items || [];
+  const rawItems = orderState.items ?? order.items ?? [];
+  const items = Array.isArray(rawItems) ? rawItems : [];
   const subtotal = Number(
     orderState.subtotal ??
     order.subtotal ??
@@ -45,7 +50,7 @@ export default function OrderSuccess() {
   const discount = Number(orderState.discount ?? order.discount ?? order.discount_amount ?? 0);
   const couponCode = orderState.couponCode || order.coupon_code || order.coupon?.code || null;
   const shippingAddress = orderState.shippingAddress || order.shipping_address || {};
-  const paymentMethod = orderState.paymentMethod || order.paymentMethod || (order.payment_method === 'cod' ? 'Cash on Delivery (COD)' : 'Online Payment (Prepaid)');
+  const paymentMethod = 'Online Payment (Prepaid)';
   const orderDate = orderState.date || order.created_at || new Date().toLocaleDateString('en-IN');
 
   const [isPrinting, setIsPrinting] = useState(true);
@@ -93,30 +98,9 @@ export default function OrderSuccess() {
         transition={{ duration: 0.6 }}
         className="w-full max-w-md space-y-6 text-center"
       >
-        {/* Brand Logo */}
-        <div className="flex justify-center">
-          <BrandLogo size="lg" />
-        </div>
-
-        {/* Checkmark icon with subtle pulse */}
-        <div className="flex justify-center">
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', damping: 14, stiffness: 200, delay: 0.15 }}
-            className="w-16 h-16 rounded-full bg-[#1A0E0A] border-2 border-[#DFC18A] flex items-center justify-center shadow-2xl relative"
-          >
-            <CheckCircle2 className="w-8 h-8 text-[#C86A27]" />
-            <span className="absolute -top-1 -right-1 flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
-            </span>
-          </motion.div>
-        </div>
-
         <div className="space-y-1">
           <p className="text-[#DFC18A] text-xs font-semibold tracking-[0.28em] uppercase">
-            Order Confirmed & Verified
+            Payment Successful &bull; Order Confirmed
           </p>
           <h1
             className="font-serif text-3xl sm:text-4xl text-[#FDF8F4]"
@@ -141,8 +125,8 @@ export default function OrderSuccess() {
             <div className="flex items-center justify-between">
               {/* Printer Hardware Badge */}
               <div className="flex items-center gap-2">
-                <img src={isaiLogo} alt="Isaitarang Logo" className="h-4 w-auto object-contain" />
-                <span className="text-[10px] font-mono tracking-widest uppercase font-bold text-[#DFC18A]">
+                <img src={isaiLogo} alt="Isaitarang Logo" className="h-5 w-5 rounded-full object-contain" />
+                <span className="text-[10px] font-sans tracking-widest uppercase font-bold text-[#DFC18A]">
                   ISAITARANG POS-90
                 </span>
               </div>
@@ -151,7 +135,7 @@ export default function OrderSuccess() {
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-                  <span className="text-[9px] font-mono uppercase text-[#A8988B]">PWR</span>
+                  <span className="text-[9px] font-sans uppercase text-[#A8988B]">PWR</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span
@@ -161,7 +145,7 @@ export default function OrderSuccess() {
                         : 'bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.7)]'
                     }`}
                   />
-                  <span className="text-[9px] font-mono uppercase text-[#A8988B]">
+                  <span className="text-[9px] font-sans uppercase text-[#A8988B]">
                     {isPrinting ? 'FEED' : 'READY'}
                   </span>
                 </div>
@@ -185,22 +169,18 @@ export default function OrderSuccess() {
               }}
               transition={{
                 duration: 2.3,
-                times: [0, 0.25, 0.5, 0.75, 1],
                 ease: [0.25, 1, 0.5, 1],
                 delay: 0.25,
               }}
-              className="relative text-[#1D1714] bg-[#FAF7F0] shadow-2xl rounded-b-lg font-mono text-left pt-5 pb-6 px-6 sm:px-7 select-none border-x border-b border-[#D8CEBC]"
-              style={{
-                filter: 'drop-shadow(0 15px 25px rgba(0,0,0,0.65))',
-              }}
+              className="relative text-[#1D1714] bg-[#FAF7F0] rounded-b-lg font-sans tabular-nums text-left pt-5 pb-6 px-6 sm:px-7 select-none border-x border-b border-[#D8CEBC] shadow-[0_15px_25px_rgba(0,0,0,0.65)]"
             >
               {/* Thermal Laser Scanning Bar (Fades out when done) */}
               {isPrinting && (
                 <motion.div
-                  initial={{ top: '0%' }}
-                  animate={{ top: ['0%', '100%'] }}
+                  initial={{ y: 0 }}
+                  animate={{ y: 420 }}
                   transition={{ duration: 2.1, ease: 'linear', repeat: 1 }}
-                  className="absolute left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#C86A27] to-transparent pointer-events-none z-30 opacity-70"
+                  className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#C86A27] to-transparent pointer-events-none z-30 opacity-70 will-change-transform"
                 />
               )}
 
@@ -217,7 +197,7 @@ export default function OrderSuccess() {
                   <img
                     src={isaiLogo}
                     alt="Isai Tarang Official Logo"
-                    className="h-10 sm:h-12 w-auto object-contain mx-auto"
+                    className="h-16 w-16 sm:h-20 sm:w-20 rounded-full object-contain mx-auto"
                   />
                 </div>
                 <p className="text-[9px] text-[#786960]">

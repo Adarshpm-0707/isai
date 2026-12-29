@@ -137,17 +137,17 @@ export default function TermsConditions() {
               <CreditCard className="w-5 h-5 text-[#DFC18A]" /> 5. Orders, Pricing &amp; Payments
             </h2>
             <p>
-              All prices listed on the website are in Indian Rupees (INR) and are inclusive of all applicable taxes. We accept payments through secure online channels (Credit/Debit Cards, UPI, Netbanking via Razorpay) as well as Cash on Delivery (COD) for eligible pin codes across India. Order confirmations are dispatched immediately upon checkout.
+              All prices listed on the website are in Indian Rupees (INR) and are inclusive of all applicable taxes. We accept online payments only through secure channels (UPI, Credit/Debit Cards, and Netbanking via Razorpay). Order confirmations are dispatched immediately upon payment verification.
             </p>
           </section>
 
-          {/* 6. Shipping & Returns */}
+          {/* 6. Shipping & No Return Policy */}
           <section className="space-y-3 pb-6 border-b border-[#2C1C16]">
             <h2 className="font-serif text-base sm:text-lg font-semibold text-[#DFC18A] flex items-center gap-2.5">
-              <Truck className="w-5 h-5 text-[#DFC18A]" /> 6. Pan-India Shipping &amp; 7-Day Returns
+              <Truck className="w-5 h-5 text-[#DFC18A]" /> 6. Pan-India Shipping &amp; No Return Policy
             </h2>
             <p>
-              We provide insured delivery across all serviceable pin codes in India. Orders are typically dispatched within 24–48 business hours. We offer a 7-day return policy for unused sarees in their original condition and packaging.
+              We provide free delivery in up to 7 days within Kerala and up to 14 days outside Kerala across all serviceable pin codes in India. All sales are final — we do not accept returns, exchanges, or refunds once an order is confirmed.
             </p>
           </section>
 
@@ -172,7 +172,7 @@ export default function TermsConditions() {
                 href="https://isaitarang.com/privacy-policy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[#DFC18A] font-mono text-xs hover:underline"
+                className="text-[#DFC18A] font-sans text-xs hover:underline"
               >
                 https://isaitarang.com/privacy-policy
               </a>
@@ -192,8 +192,8 @@ export default function TermsConditions() {
               <p className="text-xs text-[#FDF8F4]">
                 <strong>Store Name:</strong> Isai Tarang Sarees
               </p>
-              <p className="text-xs text-[#DFC18A] font-mono">
-                <strong>Email:</strong> <a href="mailto:isaitarang9@gmail.com" className="hover:underline">isaitarang9@gmail.com</a>
+              <p className="text-xs text-[#DFC18A] font-sans">
+                <strong>Email:</strong> <a href="mailto:isaitarangind@gmail.com" className="hover:underline">isaitarangind@gmail.com</a>
               </p>
               <p className="text-xs text-[#C7B5A7]">
                 <strong>Website:</strong> <a href="https://isaitarang.com" target="_blank" rel="noopener noreferrer" className="hover:underline">https://isaitarang.com</a>

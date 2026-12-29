@@ -14,7 +14,11 @@ import {
   Trash2,
   Save,
 } from 'lucide-react';
-import { getItemDetails } from '../../../utils/orderHelpers';
+import {
+  getItemDetails,
+  formatPaymentMethod,
+  calculateOrderFinancials,
+} from '../../../utils/orderHelpers';
 
 const STATUS_OPTIONS = [
   'pending',
@@ -40,6 +44,8 @@ export default function OrderDetailModal({
 }) {
   if (!selectedOrder) return null;
 
+  const paymentInfo = formatPaymentMethod(selectedOrder);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -60,10 +66,7 @@ export default function OrderDetailModal({
             <div className="flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-[#D4AF37] shrink-0" />
               <span className="font-bold text-[#FFFFFF] text-xs">
-                Method:{' '}
-                {selectedOrder.payment_method === 'cod' || selectedOrder.payment_method === 'COD'
-                  ? 'Cash on Delivery (COD)'
-                  : 'Prepaid Razorpay / UPI'}
+                Method: {paymentInfo.label}
               </span>
             </div>
           </div>
@@ -248,20 +251,16 @@ export default function OrderDetailModal({
                 {selectedOrder.razorpay_order_id ||
                   selectedOrder.razorpay_payment_id ||
                   selectedOrder.transaction_id ||
-                  'COD Verified on Delivery'}
+                  'Online Payment'}
               </span>
             </div>
 
             {(() => {
-              const subtotalVal = Number(
-                selectedOrder.subtotal ??
-                (Array.isArray(selectedOrder.items) && selectedOrder.items.length > 0
-                  ? selectedOrder.items.reduce((acc, it) => acc + (Number(it.price || it.product?.price || 0) * (it.quantity || it.qty || 1)), 0)
-                  : (selectedOrder.total || selectedOrder.total_amount || 0))
-              );
-              const discountVal = Number(selectedOrder.discount ?? selectedOrder.discount_amount ?? 0);
+              const orderFin = calculateOrderFinancials(selectedOrder);
+              const subtotalVal = orderFin.productRevenue;
+              const discountVal = orderFin.discount;
               const couponCodeVal = selectedOrder.coupon_code || selectedOrder.coupon?.code || '';
-              const finalTotalVal = Number(selectedOrder.total ?? selectedOrder.total_amount ?? Math.max(0, subtotalVal - discountVal));
+              const finalTotalVal = orderFin.payableExclShipping;
 
               return (
                 <div className="space-y-2 bg-[#161B26] p-3.5 rounded-lg border border-[#D4AF37]/20 text-xs">
@@ -294,14 +293,14 @@ export default function OrderDetailModal({
                   )}
 
                   <div className="flex justify-between text-[#A1A1AA]">
-                    <span>Insured Heritage Shipping</span>
+                    <span>Shipping Charge</span>
                     <span className="text-emerald-400 font-semibold uppercase">
-                      FREE
+                      Excluded / FREE
                     </span>
                   </div>
 
                   <div className="flex justify-between pt-2 border-t border-[#D4AF37]/20 font-bold text-sm text-[#DFC18A]">
-                    <span>Final Total Paid</span>
+                    <span>Product Total (Excl. Shipping)</span>
                     <span className="font-mono text-base">
                       ₹{finalTotalVal.toLocaleString('en-IN')}
                     </span>

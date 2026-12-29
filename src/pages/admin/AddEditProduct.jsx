@@ -4,10 +4,13 @@ import SectionHeading from '../../components/reusable/SectionHeading';
 import ProductFormCategory from '../../components/admin/products/ProductFormCategory';
 import ProductFormPricing from '../../components/admin/products/ProductFormPricing';
 import ProductFormImages from '../../components/admin/products/ProductFormImages';
+import ProductFormColor from '../../components/admin/products/ProductFormColor';
+import ProductFormSocialLinks from '../../components/admin/products/ProductFormSocialLinks';
 import { ArrowLeft, Save, Info } from 'lucide-react';
 
 export default function AddEditProduct() {
   const {
+    id,
     isEdit,
     loading,
     error,
@@ -31,6 +34,19 @@ export default function AddEditProduct() {
     setNewCategoryName,
     images,
     uploadingIndex,
+    instagramUrl,
+    setInstagramUrl,
+    facebookUrl,
+    setFacebookUrl,
+    colorName,
+    setColorName,
+    colorHex,
+    setColorHex,
+    colorGroup,
+    setColorGroup,
+    existingProducts,
+    linkProductId,
+    handleSelectLinkProduct,
     handleCategorySelectChange,
     handleImageChange,
     handleFileUpload,
@@ -126,6 +142,28 @@ export default function AddEditProduct() {
             uploadingIndex={uploadingIndex}
             onImageChange={handleImageChange}
             onFileUpload={handleFileUpload}
+          />
+
+          {/* Product Colour Picker & Linked Variants */}
+          <ProductFormColor
+            colorName={colorName}
+            setColorName={setColorName}
+            colorHex={colorHex}
+            setColorHex={setColorHex}
+            colorGroup={colorGroup}
+            setColorGroup={setColorGroup}
+            existingProducts={existingProducts}
+            currentProductId={id}
+            linkProductId={linkProductId}
+            onSelectLinkProduct={handleSelectLinkProduct}
+          />
+
+          {/* Social Media Post Links */}
+          <ProductFormSocialLinks
+            instagramUrl={instagramUrl}
+            setInstagramUrl={setInstagramUrl}
+            facebookUrl={facebookUrl}
+            setFacebookUrl={setFacebookUrl}
           />
         </div>
 

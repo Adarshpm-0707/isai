@@ -78,6 +78,16 @@ try {
         } catch {}
       }
 
+      const rawAdm = localStorage.getItem('isai_admin_user');
+      if (rawAdm) {
+        try {
+          const adm = JSON.parse(rawAdm);
+          if (adm?.email === 'admin@isaitarang.com' || adm?.id === 'adm_isai_default') {
+            localStorage.removeItem('isai_admin_user');
+          }
+        } catch {}
+      }
+
       localStorage.setItem(CLEANUP_KEY, 'true');
     }
   }

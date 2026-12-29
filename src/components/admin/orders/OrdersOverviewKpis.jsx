@@ -54,7 +54,7 @@ export default function OrdersOverviewKpis({ stats }) {
         </div>
         <div className="min-w-0">
           <p className="text-[10px] uppercase tracking-wider font-bold text-[#A1A1AA] truncate">
-            Orders Revenue
+            Product Revenue (Excl. Shipping)
           </p>
           <p className="text-xl sm:text-2xl font-sans font-bold text-[#D4AF37] truncate">
             ₹{totalRevenueSum.toLocaleString('en-IN')}

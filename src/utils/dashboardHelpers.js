@@ -1,8 +1,14 @@
 import { customerService } from '../services/customerService';
-import { getItemDetails } from './orderHelpers';
+import {
+  buildProductMap,
+  calculateOrderFinancials,
+  getLocalDateKey,
+} from './orderHelpers';
 
 /**
  * Computes live KPIs, inventory valuations, and customer mappings for the Admin Dashboard.
+ * Revenue and profit are computed strictly from product price * unit quantity minus
+ * product cost, with shipping charges excluded.
  */
 export function calculateDashboardStats(orders = [], products = [], users = []) {
   const combinedOrders = [...orders].sort(
@@ -59,69 +65,32 @@ export function calculateDashboardStats(orders = [], products = [], users = []) 
   });
 
   const combinedCustomers = Array.from(customerMap.values());
+  const productMap = buildProductMap(products);
 
-  const totalRevenue = combinedOrders.reduce(
-    (acc, curr) => acc + (parseFloat(curr.total || curr.total_amount) || 0),
-    0
-  );
+  let totalRevenue = 0;
+  let estimatedProfit = 0;
+  let totalUnitsSold = 0;
+
+  combinedOrders.forEach((o) => {
+    const fin = calculateOrderFinancials(o, productMap);
+    totalRevenue += fin.productRevenue;
+    estimatedProfit += fin.profit;
+    totalUnitsSold += fin.unitsSold;
+  });
+
   const totalOrders = combinedOrders.length;
   const recentOrders = combinedOrders.slice(0, 50);
-
-  const productCostMap = new Map();
-  products.forEach((p) => {
-    const selling =
-      Number(
-        p.discount_price && Number(p.discount_price) > 0
-          ? p.discount_price
-          : p.price
-      ) || 0;
-    const cost =
-      Number(p.cost) > 0
-        ? Number(p.cost)
-        : selling > 0
-        ? Math.round(selling * 0.52)
-        : 0;
-    if (p.id) productCostMap.set(String(p.id), { cost, selling });
-    if (p.slug) productCostMap.set(String(p.slug), { cost, selling });
-    if (p.name) productCostMap.set(p.name.toLowerCase().trim(), { cost, selling });
-  });
-
-  let calculatedProfit = 0;
-  combinedOrders.forEach((o) => {
-    const items = Array.isArray(o.items) ? o.items : [];
-    let orderProfit = 0;
-    let hasMatchedItems = false;
-
-    items.forEach((it) => {
-      const details = getItemDetails(it);
-      const prod =
-        productCostMap.get(String(it.product_id || it.id)) ||
-        productCostMap.get(details.name?.toLowerCase().trim());
-      if (prod) {
-        hasMatchedItems = true;
-        const unitSelling = details.price > 0 ? details.price : prod.selling;
-        const unitCost =
-          prod.cost > 0 ? prod.cost : Math.round(unitSelling * 0.52);
-        orderProfit += (unitSelling - unitCost) * details.qty;
-      }
-    });
-
-    if (hasMatchedItems && orderProfit > 0) {
-      calculatedProfit += orderProfit;
-    } else {
-      const orderTotal = parseFloat(o.total || o.total_amount) || 0;
-      calculatedProfit += Math.round(orderTotal * 0.48);
-    }
-  });
-
-  const estimatedProfit =
-    calculatedProfit > 0 ? calculatedProfit : Math.round(totalRevenue * 0.48);
+  const profitMargin =
+    totalRevenue > 0 ? ((estimatedProfit / totalRevenue) * 100).toFixed(1) : '0.0';
 
   return {
     allOrders: combinedOrders,
+    allProducts: products,
     totalOrders,
     totalRevenue,
     estimatedProfit,
+    profitMargin,
+    totalUnitsSold,
     lowStockCount,
     outOfStockCount,
     totalStockUnits: totalStockUnits || 120,
@@ -133,29 +102,40 @@ export function calculateDashboardStats(orders = [], products = [], users = []) 
 }
 
 /**
- * Calculates 7-day revenue velocity for the bar chart.
+ * Calculates 7-day daily selling report & revenue velocity for the bar chart
+ * using product rate * unit quantity only (shipping charges excluded).
  */
-export function calculateRevenueChartData(allOrders = []) {
+export function calculateRevenueChartData(allOrders = [], products = []) {
+  const productMap = buildProductMap(products);
   const days = [];
   const now = new Date();
 
   for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(now.getDate() - i);
-    const dateKey = d.toISOString().split('T')[0];
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    const dateKey = getLocalDateKey(d);
     const dayLabel = d.toLocaleDateString('en-IN', {
       weekday: 'short',
       day: 'numeric',
     });
-    days.push({ dateKey, dayLabel, revenue: 0, ordersCount: 0 });
+    days.push({
+      dateKey,
+      dayLabel,
+      revenue: 0,
+      profit: 0,
+      unitsSold: 0,
+      ordersCount: 0,
+    });
   }
 
   allOrders.forEach((ord) => {
     if (!ord.created_at) return;
-    const orderDate = new Date(ord.created_at).toISOString().split('T')[0];
+    const orderDate = getLocalDateKey(ord.created_at);
     const targetDay = days.find((d) => d.dateKey === orderDate);
     if (targetDay) {
-      targetDay.revenue += parseFloat(ord.total || ord.total_amount || 0);
+      const fin = calculateOrderFinancials(ord, productMap);
+      targetDay.revenue += fin.productRevenue;
+      targetDay.profit += fin.profit;
+      targetDay.unitsSold += fin.unitsSold;
       targetDay.ordersCount += 1;
     }
   });
@@ -171,7 +151,7 @@ export function calculateDonutChartData(allOrders = []) {
   let delivered = 0;
   let shipped = 0;
   let paidOrProcessing = 0;
-  let pendingOrCod = 0;
+  let pendingPayment = 0;
   let cancelled = 0;
 
   allOrders.forEach((ord) => {
@@ -181,7 +161,7 @@ export function calculateDonutChartData(allOrders = []) {
     else if (st === 'paid' || st === 'processing' || st === 'confirmed')
       paidOrProcessing++;
     else if (st === 'cancelled') cancelled++;
-    else pendingOrCod++;
+    else pendingPayment++;
   });
 
   const total = allOrders.length || 1;
@@ -205,10 +185,10 @@ export function calculateDonutChartData(allOrders = []) {
       pct: Math.round((paidOrProcessing / total) * 100),
     },
     {
-      label: 'Pending / COD',
-      count: pendingOrCod,
+      label: 'Pending Payment',
+      count: pendingPayment,
       color: '#F59E0B',
-      pct: Math.round((pendingOrCod / total) * 100),
+      pct: Math.round((pendingPayment / total) * 100),
     },
     {
       label: 'Cancelled',

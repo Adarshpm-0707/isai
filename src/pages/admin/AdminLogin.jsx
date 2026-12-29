@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import useAuth from "../../hooks/useAuth";
+import useAdminAuth from "../../hooks/useAdminAuth";
 import { validateEmail, validateRequired } from "../../utils/validators";
-import { AlertCircle, Lock, Mail, Shield } from "lucide-react";
+import { authService } from "../../services/authService";
+import { AlertCircle, CheckCircle2, Lock, Mail, Shield, Eye, EyeOff } from "lucide-react";
 import { motion } from "framer-motion";
 import BrandLogo from "../../components/reusable/BrandLogo";
 import { FloralOrnament } from "../../components/reusable/FloralOrnament";
@@ -10,42 +11,66 @@ import { FloralOrnament } from "../../components/reusable/FloralOrnament";
 export default function AdminLogin() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, user, role } = useAuth();
+  const { adminLogin, adminUser, adminRole } = useAdminAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState(null);
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
+  const [notice, setNotice] = useState(null);
 
-  const from = location.state?.from?.pathname && location.state.from.pathname !== '/admin/login'
-    ? location.state.from.pathname
-    : "/admin";
+  const rawFrom = location.state?.from?.pathname;
+  const from =
+    rawFrom && rawFrom.startsWith("/admin") && rawFrom !== "/admin/login" && rawFrom !== "/admin/signup"
+      ? rawFrom
+      : "/admin";
 
   useEffect(() => {
-    if (user && role === "admin") {
+    if (adminUser && (adminRole === "admin" || adminRole === "superadmin")) {
       navigate(from, { replace: true });
     }
-  }, [user, role, navigate, from]);
+  }, [adminUser, adminRole, navigate, from]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
+    setNeedsConfirmation(false);
     if (!validateEmail(email)) { setError("Please enter a valid admin email address."); return; }
     if (!validateRequired(password)) { setError("Password is required."); return; }
     
     setLoading(true);
     try {
-      const res = await login(email, password, 'admin');
-      const currentProf = res?.profile || res?.user || { email, role: 'admin' };
-      currentProf.role = "admin";
-      try {
-        localStorage.setItem("isai_current_user", JSON.stringify(currentProf));
-      } catch {}
+      await adminLogin(email, password);
       navigate(from, { replace: true });
     } catch (err) {
       setError(err.message || "Invalid admin credentials. Please try again.");
+      if (err.code === "EMAIL_NOT_CONFIRMED") {
+        setNeedsConfirmation(true);
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    setError(null);
+    setNotice(null);
+    if (!validateEmail(email)) {
+      setError("Please enter a valid admin email address.");
+      return;
+    }
+    setResending(true);
+    try {
+      await authService.resendAdminConfirmation(email);
+      setNotice("Confirmation email sent. Please check your inbox and spam folder, then sign in.");
+    } catch (err) {
+      setError(err.message || "Could not resend confirmation email.");
+    } finally {
+      setResending(false);
     }
   };
 
@@ -81,9 +106,28 @@ export default function AdminLogin() {
           className="rounded-2xl p-5 sm:p-8 space-y-5 shadow-2xl relative overflow-hidden bg-[#0F131C] border border-[#D4AF37]/30"
         >
           {error && (
-            <div className="p-3 rounded-lg flex items-center gap-2 text-xs font-medium text-red-300 border border-red-500/30 bg-red-950/40">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-              <span>{error}</span>
+            <div className="p-3 rounded-lg space-y-2.5 text-xs font-medium text-red-300 border border-red-500/30 bg-red-950/40">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+              {needsConfirmation && (
+                <button
+                  type="button"
+                  onClick={handleResendConfirmation}
+                  disabled={resending}
+                  className="w-full py-2 px-3 rounded-md bg-[#161B26] border border-[#D4AF37]/40 text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#090B10] text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {resending ? "Sending Confirmation Email..." : "Resend Confirmation Email"}
+                </button>
+              )}
+            </div>
+          )}
+
+          {notice && (
+            <div className="p-3 rounded-lg flex items-start gap-2 text-xs font-medium text-emerald-300 border border-emerald-500/30 bg-emerald-950/40">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <span>{notice}</span>
             </div>
           )}
 
@@ -107,13 +151,22 @@ export default function AdminLogin() {
             <div className="relative">
               <Lock className="absolute left-3.5 top-3 w-4 h-4 text-[#D4AF37]/60" />
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-lg text-xs font-medium text-[#FFFFFF] placeholder:text-[#A1A1AA]/50 bg-[#161B26] border border-[#D4AF37]/30 focus:outline-none focus:border-[#D4AF37] transition-colors"
+                className="w-full pl-10 pr-10 py-2.5 rounded-lg text-xs font-medium text-[#FFFFFF] placeholder:text-[#A1A1AA]/50 bg-[#161B26] border border-[#D4AF37]/30 focus:outline-none focus:border-[#D4AF37] transition-colors"
                 placeholder="••••••••"
+                autoComplete="current-password"
                 required
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-2.5 text-[#D4AF37]/70 hover:text-[#D4AF37] transition-colors cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 

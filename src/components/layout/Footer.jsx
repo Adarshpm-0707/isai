@@ -45,8 +45,8 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Responsive Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
+        {/* Responsive Grid (2-column link pair on mobile, 12-column on desktop) */}
+        <div className="grid grid-cols-2 lg:grid-cols-12 gap-x-6 gap-y-8 sm:gap-8 lg:gap-10 items-start">
 
           {/* Desktop Column 1: Brand & Narrative (hidden on mobile, block on lg) */}
           <div className="hidden lg:block lg:col-span-4 space-y-5">
@@ -68,8 +68,8 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Column 2: Collections Links (2 cols on desktop, half width on mobile) */}
-          <div className="lg:col-span-2 space-y-3.5">
+          {/* Column 2: Collections Links (left col on mobile, 2 cols on desktop) */}
+          <div className="col-span-1 lg:col-span-2 space-y-3.5 min-w-0">
             <h5 className="font-serif text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-[#DFC18A]">
               Collections
             </h5>
@@ -107,35 +107,15 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Column 3: Customer Care & Lineage (2 cols on desktop, half width on mobile) */}
-          <div className="lg:col-span-2 space-y-3.5">
+          {/* Column 3: Customer Care (right col on mobile, 2 cols on desktop) */}
+          <div className="col-span-1 lg:col-span-2 space-y-3.5 min-w-0">
             <h5 className="font-serif text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-[#DFC18A]">
               Customer Care
             </h5>
             <ul className="space-y-2.5 text-xs text-[#C7B5A7]">
               <li>
-                <Link to="/about" className="hover:text-[#DFC18A] transition-colors inline-block py-0.5">
-                  Our Story and Lineage
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className="hover:text-[#DFC18A] transition-colors inline-block py-0.5">
-                  Saree Concierge
-                </Link>
-              </li>
-              <li>
-                <Link to="/faq" className="hover:text-[#DFC18A] transition-colors inline-block py-0.5">
-                  Frequently Asked Questions
-                </Link>
-              </li>
-              <li>
-                <Link to="/orders" className="hover:text-[#DFC18A] transition-colors inline-block py-0.5">
-                  Track Your Order
-                </Link>
-              </li>
-              <li>
                 <Link to="/terms-conditions" className="hover:text-[#DFC18A] transition-colors inline-block py-0.5">
-                  Terms and Shipping
+                  Terms and Conditions
                 </Link>
               </li>
               <li>
@@ -146,8 +126,8 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Column 4: Design Studio & Atelier Contact Card (4 cols on desktop, full width on mobile) */}
-          <div className="sm:col-span-2 lg:col-span-4 space-y-3.5">
+          {/* Column 4: Design Studio & Atelier Contact Card (full width on mobile/tablet, 4 cols on desktop) */}
+          <div className="col-span-2 lg:col-span-4 space-y-3.5 min-w-0">
             <h5 className="font-serif text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-[#DFC18A]">
               Design Studio and Atelier
             </h5>
@@ -166,19 +146,19 @@ export default function Footer() {
                 </div>
               </div>
 
-              {/* Quick Contact Buttons on Mobile / Standard links on Desktop */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-[#251711]">
+              {/* Quick Contact Buttons (side-by-side on mobile 380px+ and desktop) */}
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 pt-2 border-t border-[#251711]">
                 <a
                   href="tel:+919048868444"
-                  className="flex items-center gap-2 p-2 rounded-xl bg-[#1C120E] border border-[#301F18] text-[#EADFC9] hover:text-[#DFC18A] hover:border-[#DFC18A]/40 transition-all"
+                  className="flex items-center justify-center sm:justify-start gap-2 p-2.5 rounded-xl bg-[#1C120E] border border-[#301F18] text-[#EADFC9] hover:text-[#DFC18A] hover:border-[#DFC18A]/40 transition-all min-w-0"
                 >
                   <Phone className="w-3.5 h-3.5 text-[#DFC18A] shrink-0" />
                   <span className="font-medium truncate">+91 9048868444</span>
                 </a>
 
                 <a
-                  href="mailto:isaitarang9@gmail.com"
-                  className="flex items-center gap-2 p-2 rounded-xl bg-[#1C120E] border border-[#301F18] text-[#EADFC9] hover:text-[#DFC18A] hover:border-[#DFC18A]/40 transition-all"
+                  href="mailto:isaitarangind@gmail.com"
+                  className="flex items-center justify-center sm:justify-start gap-2 p-2.5 rounded-xl bg-[#1C120E] border border-[#301F18] text-[#EADFC9] hover:text-[#DFC18A] hover:border-[#DFC18A]/40 transition-all min-w-0"
                 >
                   <Mail className="w-3.5 h-3.5 text-[#DFC18A] shrink-0" />
                   <span className="font-medium truncate">Email Studio</span>
@@ -196,9 +176,9 @@ export default function Footer() {
             </div>
 
             {/* Accepted Payments Note */}
-            <div className="flex items-center justify-between text-[11px] text-[#8E7B6F] px-1 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E7B6F] px-1 pt-1">
               <span>Accepted Modes:</span>
-              <span className="text-[#DFC18A] font-medium">GPay, UPI and Bank Transfer</span>
+              <span className="text-[#DFC18A] font-medium">UPI, Cards &amp; Netbanking</span>
             </div>
           </div>
 

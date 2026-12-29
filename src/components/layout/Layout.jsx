@@ -15,7 +15,7 @@ export default function Layout() {
   }, [location.pathname, location.search]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#120B09] text-[#FDF8F4] selection:bg-[#C86A27] selection:text-white overflow-x-hidden">
+    <div className="flex flex-col min-h-screen bg-[#120B09] text-[#FDF8F4] selection:bg-[#C86A27] selection:text-white overflow-x-clip">
       {/* Top Navbar */}
       <Navbar />
 

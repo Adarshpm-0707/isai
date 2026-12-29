@@ -24,7 +24,6 @@ export async function compressImage(file, { maxWidth = 1000, maxHeight = 1000, q
             width = maxWidth;
           } else {
             width = Math.round((width * maxHeight) / height);
-            maxHeight = height;
             height = maxHeight;
           }
         }

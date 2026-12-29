@@ -1,6 +1,7 @@
 /**
  * Pure helper functions for inventory valuations, margins, and CSV export.
  */
+import { csvCell, downloadCsvFile } from './exportHelpers';
 
 export function getProductFinancials(p, stockOverride, costOverride) {
   const stock =
@@ -97,14 +98,12 @@ export function exportInventoryToCSV(products = [], stockEdits = {}, costEdits =
     if (fin.stock <= 0) statusText = 'Out of Stock';
     else if (fin.stock <= 5) statusText = 'Low Stock';
 
-    const cleanStr = (str) => `"${String(str || '').replace(/"/g, '""')}"`;
-
     return [
-      cleanStr(p.id),
-      cleanStr(p.name || 'Saree'),
-      cleanStr(p.category || 'General'),
+      csvCell(p.id),
+      csvCell(p.name || 'Saree'),
+      csvCell(p.category || 'General'),
       fin.stock,
-      cleanStr(statusText),
+      csvCell(statusText),
       fin.costPrice,
       fin.originalPrice,
       fin.sellingPrice,
@@ -117,14 +116,9 @@ export function exportInventoryToCSV(products = [], stockEdits = {}, costEdits =
     ].join(',');
   });
 
-  const csvContent =
-    'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
-  link.setAttribute('download', `isai_inventory_valuation_${Date.now()}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  downloadCsvFile(
+    [headers.join(','), ...rows],
+    `isai_inventory_valuation_${Date.now()}.csv`
+  );
 }
 

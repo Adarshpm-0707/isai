@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { getSupabaseClient } from '../lib/supabaseClient';
 import { orderService } from '../services/orderService';
 import { adminLogService } from '../services/adminLogService';
 import {
@@ -6,6 +7,7 @@ import {
   printOrdersPdfReport,
   printOrderInvoice,
 } from '../utils/orderReportUtils';
+import { getOrderProductTotal } from '../utils/orderHelpers';
 
 export function useManageOrders() {
   const [orders, setOrders] = useState(() => orderService.getLocalOrders());
@@ -34,19 +36,26 @@ export function useManageOrders() {
       if (res?.orders) {
         setOrders(res.orders);
       }
+      if (res?.error) {
+        const msg = String(res.error).toLowerCase().includes('permission denied')
+          ? 'Admin session expired or missing Supabase authentication. Please sign out and sign back in at /admin/login.'
+          : `Could not sync live orders: ${res.error}`;
+        showNotification(msg, 'error');
+      }
     } catch (err) {
       console.warn('Notice loading orders:', err);
+      showNotification(err?.message || 'Failed to load orders', 'error');
     } finally {
       setLoading(false);
       isFetchingRef.current = false;
     }
-  }, []);
+  }, [showNotification]);
 
   useEffect(() => {
     fetchOrders();
 
     const handleOrdersUpdated = (e) => {
-      if (Array.isArray(e.detail) && e.detail.length > 0) {
+      if (Array.isArray(e.detail)) {
         setOrders(e.detail);
       } else {
         fetchOrders();
@@ -59,10 +68,24 @@ export function useManageOrders() {
       }
     };
 
+    // Real-time Supabase updates so new customer purchases appear immediately
+    const client = getSupabaseClient();
+    const channel = client
+      .channel('admin-orders-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders' },
+        () => {
+          fetchOrders();
+        }
+      )
+      .subscribe();
+
     window.addEventListener('isai:orders_updated', handleOrdersUpdated);
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('focus', fetchOrders);
     return () => {
+      client.removeChannel(channel);
       window.removeEventListener('isai:orders_updated', handleOrdersUpdated);
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('focus', fetchOrders);
@@ -223,7 +246,7 @@ export function useManageOrders() {
       (o) => o.status === 'shipped' || o.status === 'delivered' || o.status === 'paid'
     ).length;
     const totalRevenueSum = orders.reduce(
-      (acc, curr) => acc + (parseFloat(curr.total || curr.total_amount) || 0),
+      (acc, curr) => acc + getOrderProductTotal(curr),
       0
     );
 

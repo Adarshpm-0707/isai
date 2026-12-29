@@ -73,7 +73,7 @@ export default function OrderHistoryCard({
             <button
               type="button"
               onClick={() => handleCopyId(orderId)}
-              className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#DFC18A] hover:text-[#F4E7CC] transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-sans tabular-nums font-bold text-[#DFC18A] hover:text-[#F4E7CC] transition-colors"
               title="Click to copy Order ID"
             >
               <span>{orderId}</span>
@@ -291,7 +291,7 @@ export default function OrderHistoryCard({
                 <span className="flex items-center gap-1.5">
                   <span>Coupon Discount</span>
                   {(order.coupon_code || order.coupon?.code) && (
-                    <span className="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 font-mono text-[10px] font-bold border border-emerald-500/40">
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 font-sans text-[10px] font-bold tracking-wider border border-emerald-500/40">
                       {order.coupon_code || order.coupon?.code}
                     </span>
                   )}

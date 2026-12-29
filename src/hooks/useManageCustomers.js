@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { getSupabaseClient } from '../lib/supabaseClient';
 import { customerService } from '../services/customerService';
 import { orderService } from '../services/orderService';
+import { getOrderProductTotal } from '../utils/orderHelpers';
 
 export default function useManageCustomers() {
   const [customers, setCustomers] = useState([]);
@@ -47,10 +49,19 @@ export default function useManageCustomers() {
       }, 400);
     };
 
+    // Real-time Supabase updates for new customer signups and orders
+    const client = getSupabaseClient();
+    const channel = client
+      .channel('admin-customers-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, handleUpdate)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, handleUpdate)
+      .subscribe();
+
     window.addEventListener('isai:orders_updated', handleUpdate);
     window.addEventListener('isai:customers_updated', handleUpdate);
     return () => {
       if (debounceTimer) clearTimeout(debounceTimer);
+      client.removeChannel(channel);
       window.removeEventListener('isai:orders_updated', handleUpdate);
       window.removeEventListener('isai:customers_updated', handleUpdate);
     };
@@ -116,7 +127,7 @@ export default function useManageCustomers() {
     (email, customerId) => {
       const custOrders = orders.filter((o) => {
         const ordEmail = o.customer_email || o.shipping_address?.email || o.profiles?.email || o.email;
-        const ordUserId = o.user_id || o.id;
+        const ordUserId = o.user_id || null;
         return (
           (ordEmail && ordEmail.toLowerCase() === email?.toLowerCase()) ||
           (customerId && ordUserId === customerId)
@@ -124,7 +135,7 @@ export default function useManageCustomers() {
       });
 
       const totalSpent = custOrders.reduce(
-        (acc, curr) => acc + (parseFloat(curr.total || curr.total_amount) || 0),
+        (acc, curr) => acc + getOrderProductTotal(curr),
         0
       );
 

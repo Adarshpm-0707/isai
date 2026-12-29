@@ -1,340 +1,361 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import useProducts from '../hooks/useProducts';
-import ProductCard from '../components/reusable/ProductCard';
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  Search,
+  SlidersHorizontal,
+  X,
+  LayoutGrid,
+  Columns2,
+} from 'lucide-react';
+import useCatalogFilters, { ITEMS_PER_PAGE } from '../hooks/useCatalogFilters';
+import ShopProductCard from '../components/product/ShopProductCard';
+import ShopFiltersPanel from '../components/product/ShopFiltersPanel';
+import ActiveFilterChips from '../components/product/shop/ActiveFilterChips';
+import ShopPagination from '../components/product/shop/ShopPagination';
+import MobileFilterDrawer from '../components/product/shop/MobileFilterDrawer';
 import EmptyState from '../components/reusable/EmptyState';
-import { RoyalHeaderOrnament } from '../components/reusable/FloralOrnament';
-import { LotusEmblem } from '../components/reusable/BrandLogo';
-import { SlidersHorizontal, Search, RefreshCw, ChevronRight, ShieldCheck, Sparkles, Award } from 'lucide-react';
-
-const ITEMS_PER_PAGE = 12;
 
 export default function Products() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const categoryParam = searchParams.get('category') || 'All';
-  const searchParamQuery = searchParams.get('search') || '';
-  const sortParam = searchParams.get('sort') || 'newest';
-  const { products, loading, fetchProducts, getCategories } = useProducts();
+  const {
+    products,
+    loading,
+    selectedCategory,
+    searchQuery,
+    activePriceLimit,
+    maxCatalogPrice,
+    inStockOnly,
+    sortBy,
+    currentPage,
+    totalPages,
+    gridLayout,
+    setGridLayout,
+    drawerOpen,
+    setDrawerOpen,
+    categoryCounts,
+    categoriesList,
+    filteredProducts,
+    paginatedProducts,
+    groupedProducts,
+    isGroupedView,
+    activeFilterCount,
+    hasActiveFilters,
+    resetAllFilters,
+    handleSelectCategory,
+    handleChangeSearch,
+    handleChangePriceRange,
+    handleToggleInStock,
+    handleChangeSort,
+    handlePageChange,
+  } = useCatalogFilters();
 
-  const [selectedCategory, setSelectedCategory] = useState(categoryParam);
-  const [searchQuery, setSearchQuery] = useState(searchParamQuery);
-  const [priceRange, setPriceRange] = useState(100000);
-  const [sortBy, setSortBy] = useState(sortParam);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [showFilters, setShowFilters] = useState(false);
+  const sharedFilterProps = {
+    categoriesList,
+    categoryCounts,
+    selectedCategory,
+    onSelectCategory: handleSelectCategory,
+    priceRange: activePriceLimit,
+    maxCatalogPrice,
+    onChangePriceRange: handleChangePriceRange,
+    inStockOnly,
+    onToggleInStock: handleToggleInStock,
+    onResetFilters: resetAllFilters,
+    hasActiveFilters,
+  };
 
-  useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
-
-  useEffect(() => {
-    setSelectedCategory(categoryParam);
-    setCurrentPage(1);
-  }, [categoryParam]);
-
-  useEffect(() => {
-    if (sortParam) {
-      setSortBy(sortParam);
-      setCurrentPage(1);
-    }
-  }, [sortParam]);
-
-  useEffect(() => {
-    if (searchParamQuery) {
-      setSearchQuery(searchParamQuery);
-      setCurrentPage(1);
-    }
-  }, [searchParamQuery]);
-
-  const categoryCounts = useMemo(() => {
-    const counts = { All: products.length };
-    (products || []).forEach((p) => {
-      if (p.category) counts[p.category] = (counts[p.category] || 0) + 1;
-    });
-    return counts;
-  }, [products]);
-
-  const filteredProducts = useMemo(() => {
-    return (products || [])
-      .filter((p) => {
-        const matchCategory =
-          !selectedCategory ||
-          selectedCategory === 'All' ||
-          p.category?.toLowerCase() === selectedCategory.toLowerCase();
-        const matchPrice = (p.price || 0) <= priceRange;
-        const matchSearch =
-          !searchQuery.trim() ||
-          p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.category?.toLowerCase().includes(searchQuery.toLowerCase());
-        return matchCategory && matchPrice && matchSearch;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'price-low-high') return a.price - b.price;
-        if (sortBy === 'price-high-low') return b.price - a.price;
-        return new Date(b.created_at || Date.now()) - new Date(a.created_at || Date.now());
-      });
-  }, [products, selectedCategory, priceRange, searchQuery, sortBy]);
-
-  const paginatedProducts = useMemo(
-    () =>
-      filteredProducts.slice(
-        (currentPage - 1) * ITEMS_PER_PAGE,
-        currentPage * ITEMS_PER_PAGE
-      ),
-    [filteredProducts, currentPage]
-  );
-
-  const categoriesList = ['All', ...getCategories().filter((c) => c !== 'All')];
+  const gridClass =
+    gridLayout === 'editorial'
+      ? 'grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6'
+      : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4';
 
   return (
-    <div className="min-h-screen pb-24 bg-[#120B09] text-[#FDF8F4]">
-      {/* ── HEADER (Elevated Royal Title Section) ── */}
-      <header className="relative pt-12 sm:pt-20 px-4 sm:px-6 max-w-7xl mx-auto text-center">
-        {/* Soft background ambient bloom */}
+    <div className="min-h-screen bg-[#0E0705] text-[#FDF8F4] pb-24">
+      {/* 1. Centered Editorial Masthead */}
+      <header className="relative overflow-hidden border-b border-[#241611] bg-gradient-to-b from-[#170D09] via-[#120A07] to-[#0E0705]">
         <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 sm:w-[600px] h-36 bg-[#DFC18A]/[0.08] rounded-full blur-3xl pointer-events-none"
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[360px] sm:w-[580px] h-[280px] rounded-full bg-[#DFC18A]/[0.07] blur-3xl pointer-events-none"
           aria-hidden="true"
         />
 
-        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="relative z-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#DFC18A]/30 bg-gradient-to-r from-[#1E130F]/90 via-[#261712]/90 to-[#1E130F]/90 backdrop-blur-md shadow-[0_2px_12px_rgba(0,0,0,0.4)] mb-3 transition-transform hover:scale-105 duration-300">
-            <LotusEmblem className="w-3.5 h-3.5 text-[#DFC18A]" />
-            <span className="text-[10px] sm:text-xs font-semibold tracking-[0.26em] uppercase text-[#DFC18A]">
-              Handcrafted Drapery • Master Loom Weaves
-            </span>
-          </div>
-
-          <h1
-            className="font-serif text-3xl sm:text-5xl md:text-6xl font-normal text-[#FDF8F4] tracking-tight leading-tight"
-            style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', serif" }}
+        <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14 lg:py-16 flex flex-col items-center text-center gap-5 sm:gap-6">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45 }}
+            className="flex flex-col items-center text-center space-y-3 sm:space-y-4"
           >
-            The Saree{' '}
-            <span className="italic font-normal font-serif text-transparent bg-clip-text bg-gradient-to-r from-[#FFF0D4] via-[#DFC18A] to-[#C59B27]">
-              Anthology
-            </span>
-          </h1>
+            <nav
+              aria-label="Breadcrumb"
+              className="flex items-center justify-center flex-wrap gap-2 text-[11px] uppercase tracking-[0.22em] text-[#9A877A]"
+            >
+              <Link to="/" className="hover:text-[#DFC18A] transition-colors">
+                Home
+              </Link>
+              <span>/</span>
+              <span className="text-[#DFC18A]">Collections</span>
+              {selectedCategory !== 'All' && (
+                <>
+                  <span>/</span>
+                  <span className="text-[#FDF8F4] truncate max-w-[180px]">
+                    {selectedCategory}
+                  </span>
+                </>
+              )}
+            </nav>
 
-          <RoyalHeaderOrnament className="mt-3 mb-1.5" />
+            <h1 className="leading-[0.98] tracking-tight text-center">
+              <span className="hero-woven-line block text-4xl sm:text-5xl lg:text-6xl text-[#FDF8F4]">
+                {selectedCategory === 'All' ? 'Curated' : selectedCategory}
+              </span>
+              <span className="hero-heritage-gold block text-5xl sm:text-6xl lg:text-7xl leading-[1.05] px-1">
+                {selectedCategory === 'All' ? 'Collections.' : 'Edit.'}
+              </span>
+            </h1>
 
-          <p className="text-xs sm:text-sm text-[#C7B5A7] max-w-xl mx-auto font-light mt-3 leading-relaxed px-2">
-            Curated pure silks, Kanchipuram bridal drapes, Banarasi brocades, and lightweight artisanal handlooms crafted for every celebration.
-          </p>
+            <p className="text-sm sm:text-[15px] text-[#C7B5A7] font-light leading-relaxed max-w-xl mx-auto px-2">
+              Pure silk weaves, heritage bridal drapes, and contemporary handloom editions selected directly for timeless elegance.
+            </p>
+          </motion.div>
 
-          {/* Luxury Trust Micro-Badges Strip */}
-          <div className="flex items-center justify-center gap-3 sm:gap-6 mt-5 flex-wrap text-[10px] sm:text-xs text-[#DFC18A]/90">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1A100C]/70 border border-[#35221B]">
-              <Award className="w-3.5 h-3.5 text-[#DFC18A]" />
-              <span>100% Pure Certified Silk</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1A100C]/70 border border-[#35221B]">
-              <Sparkles className="w-3.5 h-3.5 text-[#DFC18A]" />
-              <span>Artisan Loom Craft</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1A100C]/70 border border-[#35221B]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#DFC18A]" />
-              <span>Direct Weaver Value</span>
-            </span>
-          </div>
-        </motion.div>
-      </header>
-
-      {/* ── CATEGORY TABS & CONTROLS ── */}
-      <section id="catalog-grid-start" className="mt-8 sm:mt-12 px-4 sm:px-6 max-w-7xl mx-auto space-y-6">
-        {/* Category Horizontal Bar */}
-        <div className="flex items-center gap-2 sm:gap-3 pb-3 overflow-x-auto no-scrollbar border-b border-[#2C1C16]">
-          {categoriesList.map((cat) => {
-            const isSelected = selectedCategory.toLowerCase() === cat.toLowerCase();
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setSelectedCategory(cat);
-                  setCurrentPage(1);
-                }}
-                className={`relative whitespace-nowrap text-xs font-semibold tracking-wider uppercase py-2 px-3.5 sm:px-4 rounded-full transition-all duration-300 cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                  isSelected
-                    ? 'bg-gradient-to-r from-[#DFC18A] via-[#E8CD9B] to-[#DFC18A] text-[#120B09] font-bold shadow-[0_3px_14px_rgba(223,193,138,0.35)] scale-105'
-                    : 'bg-[#180F0C] text-[#C7B5A7] hover:text-[#FDF8F4] border border-[#2F1D16] hover:border-[#DFC18A]/40'
-                }`}
-              >
-                <span>{cat}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${isSelected ? 'bg-[#120B09]/20 text-[#120B09]' : 'bg-[#261712] text-[#8E7B6F]'}`}>
-                  {categoryCounts[cat] || 0}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search & Filter Toolbar */}
-        <div className="relative">
-          <div className="bg-[#1E130F] border border-[#35221B] rounded-2xl p-3 sm:p-4 flex flex-col md:flex-row items-center justify-between gap-3 shadow-xl">
-            {/* Search Input */}
-            <div className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 w-full md:w-80 bg-[#160E0B] border border-[#35221B] text-[#FDF8F4]">
-              <Search size={15} className="text-[#8E7B6F] shrink-0" />
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.08 }}
+            className="w-full max-w-lg mx-auto"
+          >
+            <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#180F0C] border border-[#34211A] focus-within:border-[#DFC18A]/70 transition-colors shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
+              <Search className="w-4 h-4 text-[#DFC18A] shrink-0" />
               <input
                 type="text"
-                placeholder="Search sarees & weaves..."
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="bg-transparent border-none text-xs placeholder:text-[#8E7B6F] focus:outline-none w-full text-[#FDF8F4]"
+                onChange={(e) => handleChangeSearch(e.target.value)}
+                placeholder="Search by saree name, weave, or category..."
+                className="w-full bg-transparent border-none text-sm text-[#FDF8F4] placeholder:text-[#8E7B6F] focus:outline-none text-left"
               />
               {searchQuery && (
                 <button
-                  onClick={() => setSearchQuery('')}
-                  className="text-xs text-[#8E7B6F] hover:text-[#FDF8F4]"
+                  type="button"
+                  onClick={() => handleChangeSearch('')}
+                  aria-label="Clear search"
+                  className="text-[#8E7B6F] hover:text-[#FDF8F4] cursor-pointer"
                 >
-                  ✕
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
+          </motion.div>
+        </div>
+      </header>
 
-            {/* Sorting & Filter Buttons */}
-            <div className="flex items-center gap-2.5 w-full md:w-auto justify-between md:justify-end">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] uppercase tracking-wider text-[#8E7B6F] font-bold hidden sm:inline">
-                  Sort:
-                </span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="bg-[#160E0B] border border-[#35221B] text-[#C7B5A7] rounded-xl px-3 py-2 text-xs focus:outline-none cursor-pointer"
-                >
-                  <option value="newest">Newest Arrivals</option>
-                  <option value="price-low-high">Price: Low to High</option>
-                  <option value="price-high-low">Price: High to Low</option>
-                </select>
-              </div>
+      {/* 2. Sticky Command Bar */}
+      <div
+        id="collection-command-bar"
+        className="sticky top-0 z-30 border-b border-[#261712] bg-[#0E0705]/95 backdrop-blur-md"
+      >
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 min-h-[56px] sm:min-h-[64px] py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs uppercase tracking-[0.2em] text-[#DFC18A] font-medium truncate">
+              {selectedCategory === 'All' ? 'All Collections' : selectedCategory}
+            </span>
+            <span className="text-xs text-[#7D6B60] tabular-nums shrink-0">
+              ({filteredProducts.length})
+            </span>
+          </div>
 
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <select
+              aria-label="Sort sarees"
+              value={sortBy}
+              onChange={(e) => handleChangeSort(e.target.value)}
+              className="h-9 px-2.5 sm:px-3 rounded-lg bg-[#170E0B] border border-[#322019] text-[#E4D7C9] text-[11px] sm:text-xs focus:outline-none focus:border-[#DFC18A]/60 cursor-pointer"
+            >
+              <option value="newest">Newest</option>
+              <option value="price-low-high">Price: Low to High</option>
+              <option value="price-high-low">Price: High to Low</option>
+            </select>
+
+            <div className="hidden xl:flex items-center p-0.5 rounded-lg bg-[#170E0B] border border-[#322019]">
               <button
-                onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium uppercase tracking-wider transition-all cursor-pointer ${
-                  showFilters
-                    ? 'bg-[#C86A27] text-white border-[#C86A27]'
-                    : 'bg-[#160E0B] text-[#C7B5A7] border-[#35221B] hover:text-[#DFC18A]'
+                type="button"
+                onClick={() => setGridLayout('grid')}
+                title="Gallery View (4 columns)"
+                aria-label="Gallery View"
+                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                  gridLayout === 'grid'
+                    ? 'bg-[#DFC18A] text-[#140B08]'
+                    : 'text-[#9A877A] hover:text-[#FDF8F4]'
                 }`}
               >
-                <SlidersHorizontal size={13} />
-                <span>Filters</span>
+                <LayoutGrid className="w-3.5 h-3.5" />
               </button>
-
               <button
-                onClick={() => {
-                  setSearchQuery('');
-                  setPriceRange(100000);
-                  setSortBy('newest');
-                  setSelectedCategory('All');
-                }}
-                title="Reset Filters"
-                className="p-2 border border-[#35221B] rounded-xl bg-[#160E0B] text-[#8E7B6F] hover:text-[#DFC18A] transition-all cursor-pointer"
+                type="button"
+                onClick={() => setGridLayout('editorial')}
+                title="Editorial View (3 columns)"
+                aria-label="Editorial View"
+                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                  gridLayout === 'editorial'
+                    ? 'bg-[#DFC18A] text-[#140B08]'
+                    : 'text-[#9A877A] hover:text-[#FDF8F4]'
+                }`}
               >
-                <RefreshCw size={13} />
+                <Columns2 className="w-3.5 h-3.5" />
               </button>
             </div>
-          </div>
 
-          {/* Collapsible Filter Slider */}
-          <AnimatePresence>
-            {showFilters && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden mt-3"
-              >
-                <div className="bg-[#1A100C] border border-[#35221B] rounded-2xl p-5 space-y-3 shadow-xl">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-semibold text-[#DFC18A] uppercase tracking-wider text-[11px]">
-                      Max Price Range
-                    </span>
-                    <span className="font-bold text-[#FDF8F4]">
-                      ₹{priceRange.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="1500"
-                    max="100000"
-                    step="2000"
-                    value={priceRange}
-                    onChange={(e) => setPriceRange(Number(e.target.value))}
-                    className="w-full h-1.5 appearance-none rounded-lg cursor-pointer accent-[#C86A27] bg-[#2A1B15]"
-                  />
-                  <div className="flex justify-between text-[10px] text-[#8E7B6F]">
-                    <span>₹1,500</span>
-                    <span>₹1,00,000</span>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="lg:hidden h-9 px-3 rounded-lg border border-[#3A261E] bg-[#170E0B] text-[#DFC18A] text-[11px] font-medium uppercase tracking-[0.14em] flex items-center gap-1.5 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#DFC18A] text-[#140B08] text-[9.5px] font-bold leading-none">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
-      </section>
+      </div>
 
-      {/* ── PRODUCTS GRID ── */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-10">
-        {loading && products.length === 0 ? (
-          <div className="py-24 flex flex-col items-center justify-center space-y-4">
-            <RefreshCw className="w-8 h-8 text-[#DFC18A] animate-spin" />
-            <p className="font-serif text-sm text-[#DFC18A]">Curating Handloom Catalog...</p>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
-              {paginatedProducts.map((product) => (
-                <div key={product.id} className="h-full">
-                  <ProductCard product={product} />
+      {/* 3. Main Workspace */}
+      <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8 sm:pt-10 flex items-start gap-8 xl:gap-12">
+        <aside className="hidden lg:block w-[240px] xl:w-[260px] shrink-0 sticky top-20 pr-6 border-r border-[#241611]">
+          <ShopFiltersPanel {...sharedFilterProps} />
+        </aside>
+
+        <div className="flex-1 min-w-0">
+          {(activeFilterCount > 0 || filteredProducts.length > 0) && (
+            <ActiveFilterChips
+              selectedCategory={selectedCategory}
+              searchQuery={searchQuery}
+              activePriceLimit={activePriceLimit}
+              maxCatalogPrice={maxCatalogPrice}
+              inStockOnly={inStockOnly}
+              hasActiveFilters={hasActiveFilters}
+              visibleCount={isGroupedView ? filteredProducts.length : paginatedProducts.length}
+              totalFilteredCount={filteredProducts.length}
+              onClearCategory={() => handleSelectCategory('All')}
+              onClearSearch={() => handleChangeSearch('')}
+              onClearPrice={() => handleChangePriceRange(maxCatalogPrice)}
+              onClearStock={() => {
+                if (inStockOnly) handleToggleInStock();
+              }}
+              onResetAll={resetAllFilters}
+            />
+          )}
+
+          {loading && products.length === 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl overflow-hidden bg-[#150D0A] border border-[#241611] animate-pulse"
+                >
+                  <div className="aspect-[4/5] bg-[#211511]" />
+                  <div className="p-3 space-y-2">
+                    <div className="h-2 w-1/3 rounded bg-[#2A1B16]" />
+                    <div className="h-3.5 w-4/5 rounded bg-[#2A1B16]" />
+                    <div className="h-3.5 w-1/4 rounded bg-[#2A1B16]" />
+                  </div>
                 </div>
               ))}
             </div>
+          ) : filteredProducts.length === 0 ? (
+            <EmptyState
+              title="No Sarees Found"
+              message={
+                products.length === 0
+                  ? 'Our master weavers are curating new saree arrivals. Please check back soon!'
+                  : 'Try adjusting your price limit, availability toggle, or search keyword.'
+              }
+              onAction={resetAllFilters}
+            />
+          ) : isGroupedView ? (
+            <div className="space-y-14 sm:space-y-16">
+              {groupedProducts.map((group) => (
+                <section key={group.name} className="space-y-6 sm:space-y-7">
+                  <div className="flex flex-col items-center text-center gap-2">
+                    <div className="flex items-center justify-center gap-3 sm:gap-4 w-full max-w-xl">
+                      <span className="flex-1 h-px bg-gradient-to-r from-transparent to-[#DFC18A]/55" />
+                      <h2 className="hero-serif-heading text-2xl sm:text-3xl text-[#FDF8F4] tracking-wide px-1">
+                        {group.name}
+                      </h2>
+                      <span className="flex-1 h-px bg-gradient-to-l from-transparent to-[#DFC18A]/55" />
+                    </div>
+                    <div className="flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.2em] text-[#9A877A]">
+                      <span className="tabular-nums">
+                        {group.items.length} {group.items.length === 1 ? 'Saree' : 'Sarees'}
+                      </span>
+                      <span className="text-[#4E352A]">•</span>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCategory(group.name)}
+                        className="text-[#DFC18A] hover:text-[#F4E7CC] transition-colors cursor-pointer"
+                      >
+                        View Only
+                      </button>
+                    </div>
+                  </div>
 
-            {paginatedProducts.length === 0 && (
-              <EmptyState
-                title="No Sarees Found"
-                message={
-                  products.length === 0
-                    ? 'Our master weavers are curating new saree arrivals. Please check back soon!'
-                    : 'Try refining your filter criteria or search keyword.'
-                }
-                onAction={() => {
-                  setSearchQuery('');
-                  setSelectedCategory('All');
-                }}
-              />
-            )}
-          </>
-        )}
-
-        {/* Pagination Bar */}
-        {filteredProducts.length > ITEMS_PER_PAGE && (
-          <div className="mt-16 flex items-center justify-between border-t border-[#2C1C16] pt-6">
-            <span className="text-xs text-[#8E7B6F]">
-              Page {currentPage} of {Math.ceil(filteredProducts.length / ITEMS_PER_PAGE)}
-            </span>
-            <div className="flex gap-2">
-              <button
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-                className="px-4 py-2 border border-[#35221B] rounded-lg text-xs uppercase tracking-wider text-[#C7B5A7] disabled:opacity-30 hover:border-[#DFC18A] transition-colors"
-              >
-                Prev
-              </button>
-              <button
-                disabled={currentPage >= Math.ceil(filteredProducts.length / ITEMS_PER_PAGE)}
-                onClick={() => setCurrentPage((p) => p + 1)}
-                className="px-4 py-2 bg-[#C86A27] text-white rounded-lg text-xs uppercase tracking-wider font-semibold disabled:opacity-30 hover:bg-[#DB7B32] transition-colors"
-              >
-                Next
-              </button>
+                  <div className={gridClass}>
+                    {group.items.map((product) => (
+                      <ShopProductCard
+                        key={product.id}
+                        product={product}
+                        layout={gridLayout}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))}
             </div>
-          </div>
-        )}
+          ) : (
+            <section className="space-y-6 sm:space-y-7">
+              <div className="flex flex-col items-center text-center gap-2">
+                <div className="flex items-center justify-center gap-3 sm:gap-4 w-full max-w-xl">
+                  <span className="flex-1 h-px bg-gradient-to-r from-transparent to-[#DFC18A]/55" />
+                  <h2 className="hero-serif-heading text-2xl sm:text-3xl text-[#FDF8F4] tracking-wide px-1">
+                    {selectedCategory}
+                  </h2>
+                  <span className="flex-1 h-px bg-gradient-to-l from-transparent to-[#DFC18A]/55" />
+                </div>
+                <span className="text-[11px] uppercase tracking-[0.2em] text-[#9A877A] tabular-nums">
+                  {filteredProducts.length} {filteredProducts.length === 1 ? 'Saree' : 'Sarees'}
+                </span>
+              </div>
+
+              <div className={gridClass}>
+                {paginatedProducts.map((product) => (
+                  <ShopProductCard
+                    key={product.id}
+                    product={product}
+                    layout={gridLayout}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {!isGroupedView && filteredProducts.length > ITEMS_PER_PAGE && (
+            <ShopPagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={handlePageChange}
+            />
+          )}
+        </div>
       </main>
+
+      {/* 4. Mobile / Tablet Slide-Over Filter Drawer */}
+      <MobileFilterDrawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        resultCount={filteredProducts.length}
+        filterProps={sharedFilterProps}
+      />
     </div>
   );
 }

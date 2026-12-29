@@ -6,6 +6,7 @@ import useAuth from './useAuth';
 import { supabase } from '../lib/supabaseClient';
 import { productService } from '../services/productService';
 import { getProductImageList } from '../utils/productHelpers';
+import { getColorVariants } from '../utils/colorHelpers';
 
 const SIZES = ['Standard (5.5m + 0.8m Blouse)', 'Custom Stitched Blouse'];
 
@@ -62,11 +63,34 @@ export function useProductDetails() {
     if (!id) return;
     let cancelled = false;
 
+    // Immediately swap to matching cached product and reset per-product UI state on route change
+    const localList = productService.getLocalProducts();
+    const cachedMatch = localList.find(
+      (p) => p.id === id || String(p.id) === String(id) || p.slug === id
+    );
+    if (cachedMatch) {
+      setProduct(cachedMatch);
+      setLocalLoading(false);
+    } else {
+      setProduct(null);
+      setLocalLoading(true);
+    }
+    setQty(1);
+    setAddedToCart(false);
+    setReviews([]);
+    setSelectedSize(SIZES[0]);
+
     const load = async () => {
       try {
-        const data = await productService.getProductById(id);
+        const [data, listRes] = await Promise.all([
+          productService.getProductById(id),
+          productService.getProducts({ limit: 200 }),
+        ]);
         if (!cancelled && data) {
           setProduct(data);
+        }
+        if (!cancelled && Array.isArray(listRes?.products) && listRes.products.length > 0) {
+          setAllProducts(listRes.products);
         }
       } catch {
         // Fallback silently to local cache
@@ -162,11 +186,17 @@ export function useProductDetails() {
     }
   };
 
+  const colorVariants = useMemo(
+    () => getColorVariants(product, allProducts),
+    [product, allProducts]
+  );
+
   const relatedItems = useMemo(() => {
+    const variantIds = new Set(colorVariants.map((v) => String(v.id)));
     return allProducts
-      .filter((p) => p && p.id && String(p.id) !== String(id))
+      .filter((p) => p && p.id && String(p.id) !== String(id) && !variantIds.has(String(p.id)))
       .slice(0, 4);
-  }, [allProducts, id]);
+  }, [allProducts, id, colorVariants]);
 
   const images = useMemo(() => {
     return product ? getProductImageList(product) : [];
@@ -229,6 +259,7 @@ export function useProductDetails() {
     handleAddToCart,
     handleBuyNow,
     handleSubmitReview,
+    colorVariants,
     relatedItems,
     images,
     hasDiscount,

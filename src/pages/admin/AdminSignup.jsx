@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { supabase } from "../../lib/supabaseClient";
 import { authService } from "../../services/authService";
 import { validateEmail, validateRequired } from "../../utils/validators";
 import { AlertCircle, Lock, Mail, Shield, User, Phone, CheckCircle2 } from "lucide-react";
@@ -44,30 +43,12 @@ export default function AdminSignup() {
     setLoading(true);
 
     try {
-      await authService.signUp({
+      await authService.adminSignUp({
         email,
         password,
         name,
         phone,
-        role: "admin",
       });
-
-      const newAdmin = {
-        id: "adm_" + Date.now(),
-        name,
-        email,
-        phone,
-        role: "admin",
-        is_active: true,
-        created_at: new Date().toISOString(),
-      };
-
-      try {
-        await supabase.from("profiles").upsert(newAdmin);
-        await supabase.from("users").upsert(newAdmin);
-      } catch (e) {
-        console.warn("PostgreSQL upsert notice:", e);
-      }
 
       setSuccess(true);
       setTimeout(() => {

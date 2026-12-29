@@ -12,10 +12,10 @@ export default function RevenueVelocityChart({ revenueChartData }) {
             </div>
             <div>
               <h2 className="font-sans text-sm sm:text-base font-bold text-[#FFFFFF]">
-                7-Day Revenue &amp; Sales Velocity
+                7-Day Daily Selling Report &amp; Velocity
               </h2>
               <p className="text-xs text-[#A1A1AA]">
-                Daily gross collection and orders placed over the last 7 calendar days
+                Daily product rate sales (excl. shipping), units sold, and orders over the last 7 days
               </p>
             </div>
           </div>
@@ -40,7 +40,7 @@ export default function RevenueVelocityChart({ revenueChartData }) {
                 >
                   {/* Tooltip on hover */}
                   <div className="text-[9px] sm:text-[10px] font-bold text-[#FFFFFF] bg-[#090B10] border border-[#D4AF37]/50 rounded px-1.5 py-0.5 mb-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap shadow-md z-10">
-                    ₹{item.revenue.toLocaleString('en-IN')} ({item.ordersCount} orders)
+                    ₹{item.revenue.toLocaleString('en-IN')} &bull; {item.unitsSold || 0} units ({item.ordersCount} orders) &bull; Profit ₹{Number(item.profit || 0).toLocaleString('en-IN')}
                   </div>
 
                   {/* Animated Bar with Solid Gold Accents */}
@@ -76,7 +76,7 @@ export default function RevenueVelocityChart({ revenueChartData }) {
           </strong>
         </span>
         <span className="text-[#D4AF37] font-semibold flex items-center gap-1">
-          <span>Calculated directly from verified customer orders</span>
+          <span>Product rate only &bull; shipping charges excluded</span>
         </span>
       </div>
     </div>

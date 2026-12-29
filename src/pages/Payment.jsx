@@ -11,9 +11,19 @@ import { FloralOrnament } from '../components/reusable/FloralOrnament';
 
 const loadScript = (src) => {
   return new Promise((resolve) => {
+    if (typeof window !== 'undefined' && window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) {
+      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      return;
+    }
     const script = document.createElement('script');
     script.src = src;
-    script.onload = () => resolve(true);
+    script.onload = () => resolve(Boolean(window.Razorpay));
     script.onerror = () => resolve(false);
     document.body.appendChild(script);
   });
@@ -36,17 +46,19 @@ export default function Payment() {
     }
   }, [shippingAddress, cartItems, navigate]);
 
-  const handleOrderCreation = async (paymentId) => {
+  const handleOrderCreation = async (razorpayResponse, { simulated = false, db_order_id = null } = {}) => {
     try {
       setLoading(true);
       setError(null);
 
-      const order = await checkoutService.verifyAndSaveOrder({
+      const order = await checkoutService.verifyRazorpayPayment({
         cartItems,
         shippingAddress,
         totalAmount,
         userId: user?.id || null,
-        razorpayResponse: { razorpay_payment_id: paymentId },
+        razorpayResponse,
+        simulated,
+        db_order_id,
       });
 
       await clearCart();
@@ -58,7 +70,7 @@ export default function Payment() {
           totalAmount,
           items: order.items || cartItems,
           shippingAddress,
-          paymentMethod: 'Online Payment (Prepaid)',
+          paymentMethod: simulated ? 'Online Payment (Prepaid)' : 'Razorpay Online (Verified)',
           date: new Date().toLocaleDateString('en-IN'),
         },
       });
@@ -73,44 +85,74 @@ export default function Payment() {
     setLoading(true);
     setError(null);
 
+    const razorpayKeyId = import.meta.env.VITE_RAZORPAY_KEY_ID;
+    if (!razorpayKeyId) {
+      setError('Razorpay Key ID is missing. Please configure VITE_RAZORPAY_KEY_ID in .env.');
+      setLoading(false);
+      return;
+    }
+
+    if (Math.round(totalAmount * 100) < 100) {
+      setError('Minimum payable amount for Razorpay checkout is ₹1.00.');
+      setLoading(false);
+      return;
+    }
+
     const isLoaded = await loadScript('https://checkout.razorpay.com/v1/checkout.js');
-    if (!isLoaded) {
+    if (!isLoaded || !window.Razorpay) {
       setError('Razorpay SDK failed to load. Please check your network connection.');
       setLoading(false);
       return;
     }
 
-    const options = {
-      key: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_placeholder',
-      amount: totalAmount * 100,
-      currency: 'INR',
-      name: 'Isaitarang Sarees',
-      description: 'Handcrafted Heritage Saree Order',
-      prefill: {
-        name: shippingAddress?.name || user?.email?.split('@')[0],
-        email: shippingAddress?.email || user?.email,
-        contact: shippingAddress?.phone || '',
-      },
-      theme: { color: '#C86A27' },
-      handler: async function (response) {
-        await handleOrderCreation(response.razorpay_payment_id);
-      },
-      modal: {
-        ondismiss: function () {
-          setLoading(false);
-        },
-      },
-    };
-
     try {
+      const rzpOrder = await checkoutService.createRazorpayOrder({
+        amount: totalAmount,
+        currency: 'INR',
+      });
+
+      const options = {
+        key: razorpayKeyId,
+        amount: rzpOrder.amount,
+        currency: rzpOrder.currency || 'INR',
+        order_id: rzpOrder.order_id || rzpOrder.id,
+        name: 'Isaitarang Sarees',
+        description: 'Handcrafted Heritage Saree Order',
+        prefill: {
+          name: shippingAddress?.name || user?.email?.split('@')[0],
+          email: shippingAddress?.email || user?.email,
+          contact: shippingAddress?.phone || '',
+        },
+        theme: { color: '#C86A27' },
+        handler: async function (response) {
+          await handleOrderCreation(
+            {
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            },
+            { db_order_id: rzpOrder.db_order_id || null }
+          );
+        },
+        modal: {
+          ondismiss: function () {
+            setError('Payment was cancelled. Your order has not been placed.');
+            setLoading(false);
+          },
+        },
+      };
+
       const rzp = new window.Razorpay(options);
       rzp.on('payment.failed', function (response) {
-        setError('Payment transaction failed: ' + response.error.description);
+        setError(
+          'Payment transaction failed: ' +
+            (response?.error?.description || 'Transaction could not be completed.')
+        );
         setLoading(false);
       });
       rzp.open();
     } catch (err) {
-      setError('Failed to initialize Razorpay checkout. Please try simulation below.');
+      setError(err?.message || 'Failed to initialize Razorpay checkout.');
       setLoading(false);
     }
   };
@@ -119,7 +161,7 @@ export default function Payment() {
     setLoading(true);
     setTimeout(async () => {
       const mockPaymentId = `sim-pay-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-      await handleOrderCreation(mockPaymentId);
+      await handleOrderCreation({ razorpay_payment_id: mockPaymentId }, { simulated: true });
     }, 1200);
   };
 

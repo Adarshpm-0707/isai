@@ -1,16 +1,15 @@
 import React, { useState, useEffect } from "react";
-import useAuth from "../../hooks/useAuth";
-import { supabase } from "../../lib/supabaseClient";
+import useAdminAuth from "../../hooks/useAdminAuth";
 import SectionHeading from "../../components/reusable/SectionHeading";
 import { Shield, Key, User, Mail, Phone, Lock, CheckCircle2, AlertCircle, Save } from "lucide-react";
 
 export default function AdminProfile() {
-  const { user, profile, refreshProfile } = useAuth();
+  const { adminUser, adminProfile, refreshAdminProfile, updateAdminProfile, updateAdminPassword } = useAdminAuth();
 
   // Admin Profile Details State
-  const [name, setName] = useState(profile?.name || user?.user_metadata?.name || "");
-  const [phone, setPhone] = useState(profile?.phone || "");
-  const [email, setEmail] = useState(profile?.email || user?.email || "");
+  const [name, setName] = useState(adminProfile?.name || adminUser?.name || "");
+  const [phone, setPhone] = useState(adminProfile?.phone || "");
+  const [email, setEmail] = useState(adminProfile?.email || adminUser?.email || "");
   
   // Password Change State
   const [currentPassword, setCurrentPassword] = useState("");
@@ -24,12 +23,12 @@ export default function AdminProfile() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (profile) {
-      setName(profile.name || user?.user_metadata?.name || "");
-      setPhone(profile.phone || "");
-      setEmail(profile.email || user?.email || "");
+    if (adminProfile || adminUser) {
+      setName(adminProfile?.name || adminUser?.name || "");
+      setPhone(adminProfile?.phone || "");
+      setEmail(adminProfile?.email || adminUser?.email || "");
     }
-  }, [profile, user]);
+  }, [adminProfile, adminUser]);
 
   // Update Profile Info (Name, Email & Phone)
   const handleUpdateInfo = async (e) => {
@@ -39,34 +38,9 @@ export default function AdminProfile() {
     setInfoLoading(true);
 
     try {
-      // 1. Update in Supabase profiles table
-      const userId = user?.id || profile?.id;
-      if (userId) {
-        await supabase
-          .from("profiles")
-          .upsert({ id: userId, name, phone, email, updated_at: new Date().toISOString() });
-      }
-
-      // 2. Update Auth email in Supabase if changed
-      if (email && email !== user?.email) {
-        try {
-          const { error: emailErr } = await supabase.auth.updateUser({ email });
-          if (emailErr) console.warn("Supabase auth email sync note:", emailErr.message);
-        } catch (authE) {
-          console.warn(authE);
-        }
-      }
-
-      // 3. Update local storage profile cache
-      try {
-        const storedUser = JSON.parse(localStorage.getItem("isai_current_user") || "{}");
-        storedUser.name = name;
-        storedUser.phone = phone;
-        storedUser.email = email;
-        localStorage.setItem("isai_current_user", JSON.stringify(storedUser));
-      } catch (err) {}
-
-      if (refreshProfile) await refreshProfile();
+      const userId = adminUser?.id || adminProfile?.id;
+      await updateAdminProfile(userId, { name, phone, email });
+      if (refreshAdminProfile) await refreshAdminProfile();
 
       setInfoSuccess("Admin profile details & email address updated successfully!");
     } catch (err) {
@@ -95,16 +69,7 @@ export default function AdminProfile() {
     setPassLoading(true);
 
     try {
-      // 1. Update Password in Supabase Auth
-      const { error: passErr } = await supabase.auth.updateUser({ password: newPassword });
-      if (passErr) throw passErr;
-
-      // 2. Update in local storage admin cache
-      try {
-        const storedUser = JSON.parse(localStorage.getItem("isai_current_user") || "{}");
-        storedUser.password = newPassword;
-        localStorage.setItem("isai_current_user", JSON.stringify(storedUser));
-      } catch (err) {}
+      await updateAdminPassword(newPassword);
 
       setPassSuccess("Admin password updated successfully!");
       setCurrentPassword("");
@@ -224,7 +189,7 @@ export default function AdminProfile() {
                     required
                   />
                 </div>
-                <span className="text-[10px] text-[#D4AF37]/80 italic">Updating this will update your primary admin login email across Supabase.</span>
+                <span className="text-[10px] text-[#D4AF37]/80 italic">Supabase sends a confirmation email before changing your login email. Keep using your previous email until confirmed.</span>
               </div>
 
               <div className="space-y-1.5">

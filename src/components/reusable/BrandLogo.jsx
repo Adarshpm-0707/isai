@@ -33,6 +33,7 @@ export function LotusEmblem({ className = 'w-8 h-8 sm:w-10 sm:h-10 object-contai
  */
 export default function BrandLogo({
   to = '/',
+  src = officialLogo,
   className = '',
   imgClassName = '',
   size = 'md',
@@ -51,7 +52,7 @@ export default function BrandLogo({
 
   const imageElement = (
     <img
-      src={officialLogo}
+      src={src}
       alt="Isai Tarang, Elegance in Every Thread"
       className={`${selectedSize} w-auto object-contain transition-all duration-300 group-hover:scale-105 filter drop-shadow-[0_3px_15px_rgba(223,193,138,0.35)]`}
     />

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
-import useAuth from "../../hooks/useAuth";
+import useAdminAuth from "../../hooks/useAdminAuth";
 import {
   LayoutDashboard,
   ShoppingBag,
@@ -15,13 +15,15 @@ import {
   User,
   Boxes,
   TrendingUp,
+  CalendarDays,
+  Star,
 } from "lucide-react";
 import logoImg from "../../assets/isai_logo.png";
 
 export default function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, profile, logout } = useAuth();
+  const { adminUser, adminProfile, adminLogout } = useAdminAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const mainRef = useRef(null);
 
@@ -39,12 +41,14 @@ export default function AdminLayout() {
     { name: "Orders Management", path: "/admin/orders", icon: Package },
     { name: "Inventory & Stock", path: "/admin/inventory", icon: Boxes },
     { name: "Profit & Loss", path: "/admin/profit-loss", icon: TrendingUp },
+    { name: "Daily Report", path: "/admin/daily-report", icon: CalendarDays },
     { name: "Categories", path: "/admin/categories", icon: FolderTree },
+    { name: "Customer Reviews", path: "/admin/reviews", icon: Star },
   ];
 
   const handleLogout = async () => {
     try {
-      await logout();
+      await adminLogout();
       navigate("/admin/login");
     } catch (e) {
       console.error(e);
@@ -211,14 +215,14 @@ export default function AdminLayout() {
           >
             <div className="text-right hidden sm:block max-w-[160px] md:max-w-[220px]">
               <span className="block text-xs font-medium text-[#FFFFFF] truncate">
-                {profile?.name || user?.email || "System Admin"}
+                {adminProfile?.name || adminUser?.email || "System Admin"}
               </span>
               <span className="block text-[9px] text-[#DFC18A] uppercase tracking-widest font-semibold truncate">
                 Admin Profile
               </span>
             </div>
             <div className="w-8 h-8 rounded-full bg-[#0F131C] border border-[#D4AF37] flex items-center justify-center text-[#DFC18A] font-bold text-xs uppercase shadow-md shrink-0">
-              {(profile?.name || user?.email || "A")[0]}
+              {(adminProfile?.name || adminUser?.email || "A")[0]}
             </div>
           </div>
         </header>

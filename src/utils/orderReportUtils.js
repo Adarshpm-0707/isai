@@ -2,8 +2,9 @@
  * Utility functions for exporting Orders to Excel (CSV), generating printable PDF Audit Reports,
  * and generating branded Tax Invoices.
  */
-import { BRAND_LOGO_BASE64 } from '../assets/brandLogoBase64';
-import { getItemDetails } from './orderHelpers';
+import isaiLogo from '../assets/isai_tarango_circle_transparent.png';
+import { getItemDetails, getOrderProductTotal } from './orderHelpers';
+import { csvCell, downloadCsvFile } from './exportHelpers';
 
 export function exportOrdersToCSV(filteredOrders = [], activeTab = 'all') {
   if (!filteredOrders || filteredOrders.length === 0) {
@@ -22,7 +23,7 @@ export function exportOrdersToCSV(filteredOrders = [], activeTab = 'all') {
     'Pincode',
     'Date',
     'Items Purchased',
-    'Total Amount (INR)',
+    'Product Amount (Excl. Shipping) (INR)',
     'Payment Method',
     'Status',
     'Tracking ID',
@@ -34,34 +35,28 @@ export function exportOrdersToCSV(filteredOrders = [], activeTab = 'all') {
       .map((i) => `${i.qty || i.quantity || 1}x ${i.name || i.product?.name || 'Saree'}`)
       .join('; ');
 
-    const cleanStr = (str) => `"${String(str || '').replace(/"/g, '""')}"`;
-
     return [
-      cleanStr(o.id || o.order_id),
-      cleanStr(cust.name || 'N/A'),
-      cleanStr(cust.email || 'N/A'),
-      cleanStr(cust.phone || 'N/A'),
-      cleanStr(cust.addressLine1 || cust.street || ''),
-      cleanStr(cust.city || ''),
-      cleanStr(cust.state || ''),
-      cleanStr(cust.pincode || ''),
-      cleanStr(new Date(o.created_at || Date.now()).toLocaleDateString('en-IN')),
-      cleanStr(itemsList),
-      cleanStr(o.total || o.total_amount || 0),
-      cleanStr(o.payment_method || 'COD'),
-      cleanStr(o.status || 'pending'),
-      cleanStr(o.shiprocket_order_id || 'N/A'),
+      csvCell(o.id || o.order_id),
+      csvCell(cust.name || 'N/A'),
+      csvCell(cust.email || 'N/A'),
+      csvCell(cust.phone || 'N/A'),
+      csvCell(cust.addressLine1 || cust.street || ''),
+      csvCell(cust.city || ''),
+      csvCell(cust.state || ''),
+      csvCell(cust.pincode || ''),
+      csvCell(new Date(o.created_at || Date.now()).toLocaleDateString('en-IN')),
+      csvCell(itemsList),
+      csvCell(getOrderProductTotal(o)),
+      csvCell(o.payment_method || 'Online Payment'),
+      csvCell(o.status || 'pending'),
+      csvCell(o.shiprocket_order_id || 'N/A'),
     ].join(',');
   });
 
-  const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
-  link.setAttribute('download', `isai_orders_report_${activeTab}_${Date.now()}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  downloadCsvFile(
+    [headers.join(','), ...rows],
+    `isai_orders_report_${activeTab}_${Date.now()}.csv`
+  );
 }
 
 export function printOrdersPdfReport(filteredOrders = [], activeTab = 'all') {
@@ -80,12 +75,12 @@ export function printOrdersPdfReport(filteredOrders = [], activeTab = 'all') {
     .map(
       (o, idx) => `
       <tr style="border-bottom: 1px solid #E2E8F0;">
-        <td style="padding: 10px; font-mono; font-size: 11px; color: #4A5568; text-align: center;">${idx + 1}</td>
+        <td style="padding: 10px; font-size: 11px; color: #4A5568; text-align: center;">${idx + 1}</td>
         <td style="padding: 10px; font-weight: 700; color: #1A202C;">${o.id || o.order_id}</td>
         <td style="padding: 10px; color: #1A202C;">${o.shipping_address?.name || o.profiles?.name || 'Customer'}</td>
         <td style="padding: 10px; color: #4A5568;">${new Date(o.created_at || Date.now()).toLocaleDateString('en-IN')}</td>
-        <td style="padding: 10px; font-weight: 700; color: #1A202C;">₹${Number(o.total || o.total_amount || 0).toLocaleString('en-IN')}</td>
-        <td style="padding: 10px; text-transform: uppercase; font-size: 10px; font-weight: 700; color: #4A5568;">${o.payment_method || 'COD'}</td>
+        <td style="padding: 10px; font-weight: 700; color: #1A202C;">₹${getOrderProductTotal(o).toLocaleString('en-IN')}</td>
+        <td style="padding: 10px; text-transform: uppercase; font-size: 10px; font-weight: 700; color: #4A5568;">${o.payment_method || 'Online Payment'}</td>
         <td style="padding: 10px;"><span style="background: #FEF3C7; color: #92400E; padding: 4px 8px; border-radius: 9999px; font-size: 10px; font-weight: 700; text-transform: uppercase;">${o.status || 'pending'}</span></td>
       </tr>
     `
@@ -98,10 +93,10 @@ export function printOrdersPdfReport(filteredOrders = [], activeTab = 'all') {
       <head>
         <title>Isai Orders PDF Summary - ${activeTab.toUpperCase()}</title>
         <style>
-          @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600;700&display=swap');
-          body { font-family: 'Inter', sans-serif; padding: 30px; color: #1A202C; }
+          @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
+          body { font-family: 'Plus Jakarta Sans', sans-serif; padding: 30px; color: #1A202C; }
           .header { border-bottom: 2px solid #D4AF37; padding-bottom: 15px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-start; }
-          .title { font-family: 'Cinzel', serif; font-size: 22px; font-weight: 700; color: #0C2317; }
+          .title { font-family: 'Playfair Display', Georgia, serif; font-size: 22px; font-weight: 700; color: #0C2317; }
           table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 12px; }
           th { background: #0C2317; color: #F3E5AB; padding: 10px; text-transform: uppercase; font-size: 10px; letter-spacing: 1px; }
         </style>
@@ -124,7 +119,7 @@ export function printOrdersPdfReport(filteredOrders = [], activeTab = 'all') {
               <th style="text-align: left;">Order ID</th>
               <th style="text-align: left;">Customer</th>
               <th style="text-align: left;">Date</th>
-              <th style="text-align: left;">Total Amount</th>
+              <th style="text-align: left;">Product Amount (Excl. Shipping)</th>
               <th style="text-align: left;">Payment</th>
               <th style="text-align: left;">Status</th>
             </tr>
@@ -195,7 +190,6 @@ export function printOrderInvoice(order) {
         <td style="padding: 12px; text-align: center; color: #4A5568;">${idx + 1}</td>
         <td style="padding: 12px; color: #1A202C; font-weight: 600;">
           ${item.name}
-          ${hasItemDiscount ? `<span style="background: #FEF3C7; color: #92400E; font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 700; margin-left: 6px; text-transform: uppercase;">Discount Applied</span>` : ''}
         </td>
         <td style="padding: 12px; text-align: center; color: #4A5568;">${qty}</td>
         <td style="padding: 12px; text-align: right; color: #4A5568;">
@@ -219,12 +213,12 @@ export function printOrderInvoice(order) {
         <title>Invoice - ${order.id || order.order_id}</title>
         <base href="${typeof window !== 'undefined' ? window.location.origin : ''}/">
         <style>
-          @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600;700&display=swap');
-          body { font-family: 'Inter', sans-serif; color: #1A202C; background-color: #FFFFFF; margin: 0; padding: 40px; }
+          @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
+          body { font-family: 'Plus Jakarta Sans', sans-serif; color: #1A202C; background-color: #FFFFFF; margin: 0; padding: 40px; }
           .invoice-container { max-width: 800px; margin: 0 auto; border: 1px solid #E2E8F0; border-radius: 8px; padding: 32px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
           .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #D4AF37; padding-bottom: 20px; margin-bottom: 24px; }
           .brand-logo-container { margin-bottom: 6px; }
-          .brand-logo-img { height: 50px; width: auto; max-width: 220px; object-fit: contain; display: block; }
+          .brand-logo-img { height: 76px; width: 76px; border-radius: 50%; object-fit: contain; display: block; }
           .brand-sub { font-size: 11px; color: #B8860B; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 6px; font-weight: 700; }
           .brand-contact-info { font-size: 11px; color: #4A5568; line-height: 1.5; }
           .inv-badge { text-align: right; }
@@ -249,12 +243,12 @@ export function printOrderInvoice(order) {
           <div class="header">
             <div>
               <div class="brand-logo-container">
-                <img src="${BRAND_LOGO_BASE64}" alt="Isai Tarang" class="brand-logo-img" />
+                <img src="${isaiLogo}" alt="Isai Tarang" class="brand-logo-img" />
               </div>
               <div class="brand-sub">Handcrafted Heritage Sarees</div>
               <div class="brand-contact-info">
                 Divyadeepam, P.O. Pallikkunnu, Kannur 670004, Kerala, India<br/>
-                Phone: +91 90488 68444 | Email: isaitarang9@gmail.com
+                Phone: +91 90488 68444 | Email: isaitarangind@gmail.com
               </div>
             </div>
             <div class="inv-badge">
@@ -281,7 +275,7 @@ export function printOrderInvoice(order) {
               <td class="meta-col" style="padding-left: 10px;">
                 <div class="meta-box">
                   <div class="meta-label">Payment Information</div>
-                  <div style="font-size: 13px; font-weight: 700; color: #0C2317;">${order.payment_method || 'COD'}</div>
+                  <div style="font-size: 13px; font-weight: 700; color: #0C2317;">Online Payment (Prepaid)</div>
                   <div style="font-size: 12px; color: #4A5568; margin-top: 4px;">
                     Fulfillment Status: <strong style="color: #2F855A;">${(order.status || 'pending').toUpperCase()}</strong><br/>
                     Invoice Currency: <strong>INR (₹)</strong>
@@ -329,7 +323,7 @@ export function printOrderInvoice(order) {
             <p style="margin: 0 0 6px 0; font-weight: 600; color: #1A202C;">Thank you for shopping with <strong>Isai Tarang Heritage Sarees</strong>.</p>
             <p style="margin: 0 0 12px 0; font-size: 11px; color: #718096; line-height: 1.5;">
               Design Studio & Atelier: Divyadeepam, P.O. Pallikkunnu, Kannur 670004, Kerala, India<br/>
-              Phone: +91 90488 68444 &bull; Email: isaitarang9@gmail.com
+              Phone: +91 90488 68444 &bull; Email: isaitarangind@gmail.com
             </p>
             <div class="stamp">OFFICIAL VERIFIED INVOICE</div>
           </div>
@@ -340,9 +334,18 @@ export function printOrderInvoice(order) {
 
   printWindow.document.write(invoiceHTML);
   printWindow.document.close();
-  printWindow.focus();
-  setTimeout(() => {
-    printWindow.print();
-  }, 500);
+
+  let printed = false;
+  const triggerPrint = () => {
+    if (printed || printWindow.closed) return;
+    printed = true;
+    try {
+      printWindow.focus();
+      printWindow.print();
+    } catch {}
+  };
+
+  printWindow.addEventListener('load', triggerPrint, { once: true });
+  setTimeout(triggerPrint, 800);
 }
 

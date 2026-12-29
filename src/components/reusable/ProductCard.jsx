@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ShoppingBag, Heart, Star, Check, Zap, Sparkles } from 'lucide-react';
+import { ShoppingBag, Heart, Star, Check, Zap, Sparkles, Truck } from 'lucide-react';
 import useCart from '../../hooks/useCart';
 import useWishlist from '../../hooks/useWishlist';
 import { getProductImage } from '../../utils/productHelpers';
@@ -237,6 +237,11 @@ export default function ProductCard({
               </span>
             )}
           </div>
+
+          <p className="flex items-center gap-1 text-[9.5px] sm:text-[10.5px] text-[#A8968A]">
+            <Truck className="w-3 h-3 text-[#DFC18A]/80 shrink-0" />
+            <span>7d Kerala &bull; 14d Outside</span>
+          </p>
         </div>
 
         {/* ── ACTION BUTTONS: FULLY RESPONSIVE (Zero Truncation on Mobile & Laptop) ── */}

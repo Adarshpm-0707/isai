@@ -1,10 +1,29 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Phone, Mail, MapPin, Clock, MessageCircle, Send, CheckCircle2, ArrowRight } from 'lucide-react';
-import { LotusEmblem } from '../components/reusable/BrandLogo';
-import { FloralOrnament, BotanicalBranch } from '../components/reusable/FloralOrnament';
+import { Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  MessageCircle,
+  Send,
+  CheckCircle2,
+  AlertCircle,
+  ArrowUpRight,
+  Loader2,
+} from 'lucide-react';
+import {
+  sendContactInquiry,
+  getStoreContactEmail,
+} from '../services/contactService';
+
+const QUICK_TOPICS = [
+  'Bridal Saree Consultation',
+  'Order & Delivery Status',
+  'Fabric & Silk Purity',
+  'Custom Styling Advice',
+  'Festive & Bulk Orders',
+];
 
 export default function Contact() {
+  const storeEmail = getStoreContactEmail();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -12,379 +31,421 @@ export default function Contact() {
     subject: '',
     message: '',
   });
-  const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [sentReceipt, setSentReceipt] = useState(null);
 
-  const handleSubmit = (e) => {
+  const handleChange = (field) => (e) => {
+    setFormData((prev) => ({ ...prev, [field]: e.target.value }));
+    if (errorMsg) setErrorMsg('');
+  };
+
+  const handleSelectTopic = (topic) => {
+    setFormData((prev) => ({ ...prev, subject: topic }));
+    if (errorMsg) setErrorMsg('');
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (formData.name && formData.email && formData.message) {
-      setSubmitted(true);
-      // In real backend or WhatsApp trigger, here we'd dispatch or send
+    if (sending) return;
+    setErrorMsg('');
+    setSending(true);
+
+    try {
+      const result = await sendContactInquiry(formData);
+      setSentReceipt({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        subject: formData.subject.trim() || 'General Enquiry',
+        adminEmail: result?.adminEmail || storeEmail,
+        customerAckSent: Boolean(result?.customerAckSent),
+      });
+      setFormData({ name: '', email: '', phone: '', subject: '', message: '' });
+    } catch (err) {
+      setErrorMsg(
+        err?.message ||
+          'We could not deliver your email right now. Please try WhatsApp or your email app below.'
+      );
+    } finally {
+      setSending(false);
     }
   };
 
   const handleWhatsAppDirect = () => {
     const text = encodeURIComponent(
-      `Hello Isai Tarang, I would like to enquire about your sarees.\n\nName: ${formData.name || 'Customer'}\nMessage: ${formData.message || 'I have an enquiry'}`
+      `Hello Isai Tarang,\n\nName: ${formData.name || 'Customer'}\nSubject: ${formData.subject || 'Saree Enquiry'}\nEmail: ${formData.email || '-'}\nPhone: ${formData.phone || '-'}\n\n${formData.message || 'I would like to enquire about your sarees.'}`
     );
-    window.open(`https://wa.me/919048868444?text=${text}`, '_blank');
+    window.open(`https://wa.me/919048868444?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
+  const mailtoFallbackHref = `mailto:${storeEmail}?subject=${encodeURIComponent(
+    formData.subject || `Website Enquiry from ${formData.name || 'Customer'}`
+  )}&body=${encodeURIComponent(
+    `Name: ${formData.name}\nEmail: ${formData.email}\nPhone: ${formData.phone}\n\n${formData.message}`
+  )}`;
+
   return (
-    <div className="min-h-screen bg-[#120B09] text-[#FDF8F4] selection:bg-[#C86A27] selection:text-white">
+    <div className="min-h-screen bg-[#0E0705] text-[#FDF8F4] pb-24 selection:bg-[#DFC18A] selection:text-[#120B09]">
+      {/* ── 1. CENTERED EDITORIAL MASTHEAD ── */}
+      <header className="relative overflow-hidden border-b border-[#241611] bg-gradient-to-b from-[#170D09] via-[#120A07] to-[#0E0705]">
+        <div
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[360px] sm:w-[600px] h-[280px] rounded-full bg-[#DFC18A]/[0.07] blur-3xl pointer-events-none"
+          aria-hidden="true"
+        />
 
-      {/* ── 1. CINEMATIC HERO SECTION ── */}
-      <section className="relative py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-[#261711] overflow-hidden">
-        {/* Subtle ambient amber glow */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[360px] bg-[#C86A27]/6 rounded-full blur-[140px] pointer-events-none" />
-
-        <div className="relative z-10 max-w-4xl mx-auto text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#DFC18A]/30 bg-[#1A100C]/70 mb-4"
+        <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20 flex flex-col items-center text-center gap-4">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center justify-center gap-2 text-[11px] uppercase tracking-[0.22em] text-[#9A877A]"
           >
-            <LotusEmblem className="w-3.5 h-3.5" />
-            <span className="text-[10px] font-semibold tracking-[0.26em] uppercase text-[#DFC18A]">
-              Get in Touch
-            </span>
-          </motion.div>
+            <Link to="/" className="hover:text-[#DFC18A] transition-colors">
+              Home
+            </Link>
+            <span>/</span>
+            <span className="text-[#DFC18A]">Contact</span>
+          </nav>
 
           <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.1 }}
-            className="font-serif text-3xl sm:text-4xl md:text-5xl font-normal leading-tight text-[#FDF8F4]"
-            style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', serif" }}
-          >
-            We Would Love to{' '}
-            <span className="italic font-light text-[#D4855A]">Hear From You</span>
-          </motion.h1>
-
-          <FloralOrnament className="mt-3 mb-4" />
-
-          <motion.p
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.2 }}
-            className="text-xs sm:text-sm md:text-base text-[#C7B5A7] font-light max-w-2xl mx-auto leading-relaxed"
+            transition={{ duration: 0.5 }}
+            className="leading-[0.98] tracking-tight"
           >
-            Whether you are inquiring about authentic Kerala weaves, temple Kanchipurams, bespoke bridal curation, or tracking your order, our team is here to assist you with warmth and devotion.
+            <span className="hero-woven-line block text-4xl sm:text-5xl lg:text-6xl text-[#FDF8F4]">
+              Connect
+            </span>
+            <span className="hero-heritage-gold block text-5xl sm:text-6xl lg:text-7xl leading-[1.06] px-1">
+              With Us.
+            </span>
+          </motion.h1>
+
+          <div className="flex items-center justify-center gap-3 w-48 sm:w-64" aria-hidden="true">
+            <span className="flex-1 h-px bg-gradient-to-r from-transparent to-[#DFC18A]/70" />
+            <span className="w-1.5 h-1.5 rotate-45 bg-[#DFC18A]" />
+            <span className="flex-1 h-px bg-gradient-to-l from-transparent to-[#DFC18A]/70" />
+          </div>
+
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.08 }}
+            className="text-sm sm:text-[15px] text-[#C7B5A7] font-light leading-relaxed max-w-xl px-2"
+          >
+            Personal guidance on pure Kerala Kasavu weaves, Kanchipuram bridal silks, custom draping, or order assistance — delivered straight to our inbox.
           </motion.p>
         </div>
-      </section>
+      </header>
 
-      {/* ── 2. MAIN CONTENT: CONTACT INFO CARD + MESSAGE FORM ── */}
-      <section className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-
-          {/* LEFT: THE SIGNATURE CONTACT INFORMATION CARD (Matches image layout & botanical flourish) */}
+      {/* ── 2. OPEN ATELIER WORKSPACE: CONCIERGE GUIDE + EMAIL FORM ── */}
+      <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-10 pt-14 sm:pt-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          {/* Left Column: Concierge Guide, Quick Topics & Studio Card */}
           <motion.div
-            initial={{ opacity: 0, x: -24 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.75, delay: 0.15 }}
-            className="lg:col-span-5"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55 }}
+            className="lg:col-span-5 space-y-8"
           >
-            <div className="relative rounded-3xl bg-gradient-to-b from-[#1C120E] via-[#170E0B] to-[#140C0A] border border-[#3A241B] p-6 sm:p-9 shadow-[0_20px_60px_rgba(0,0,0,0.65)] overflow-hidden">
-              
-              {/* Botanical flourish top-right */}
-              <div className="absolute top-4 right-4 pointer-events-none opacity-40">
-                <svg width="60" height="60" viewBox="0 0 100 100" fill="none" stroke="#DFC18A" strokeWidth="2">
-                  <path d="M10,90 Q50,50 90,10" />
-                  <path d="M40,60 Q45,45 60,40 Q55,55 40,60 Z" fill="#DFC18A" fillOpacity="0.15" />
-                  <path d="M65,35 Q70,20 85,15 Q80,30 65,35 Z" fill="#DFC18A" fillOpacity="0.15" />
-                  <path d="M25,75 Q20,60 10,65 Q15,80 25,75 Z" fill="#DFC18A" fillOpacity="0.15" />
-                </svg>
-              </div>
-
-              {/* Botanical flourish bottom-left */}
-              <div className="absolute bottom-4 left-4 pointer-events-none opacity-40 rotate-180">
-                <svg width="60" height="60" viewBox="0 0 100 100" fill="none" stroke="#DFC18A" strokeWidth="2">
-                  <path d="M10,90 Q50,50 90,10" />
-                  <path d="M40,60 Q45,45 60,40 Q55,55 40,60 Z" fill="#DFC18A" fillOpacity="0.15" />
-                  <path d="M65,35 Q70,20 85,15 Q80,30 65,35 Z" fill="#DFC18A" fillOpacity="0.15" />
-                </svg>
-              </div>
-
-              {/* Card Title with Lotus Emblem */}
-              <div className="text-center relative z-10 mb-8">
-                <h2
-                  className="font-serif text-2xl sm:text-3xl font-medium text-[#FDF8F4] leading-tight"
-                  style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', serif" }}
-                >
-                  Contact Information
-                </h2>
-                
-                {/* Central lotus flourish */}
-                <div className="flex items-center justify-center mt-3">
-                  <LotusEmblem className="w-5 h-5 text-[#DFC18A]" />
-                </div>
-              </div>
-
-              {/* Contact List (Exact matches from the user image) */}
-              <div className="space-y-6 relative z-10">
-
-                {/* 1. Phone */}
-                <div className="flex items-start gap-4 group">
-                  <div className="w-11 h-11 rounded-full bg-[#2A1610] border border-[#DFC18A]/30 flex items-center justify-center shrink-0 text-[#DFC18A] group-hover:bg-[#C86A27] group-hover:text-white transition-all shadow-md">
-                    <Phone className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-serif text-sm sm:text-base font-semibold text-[#DFC18A]">
-                      Phone
-                    </h3>
-                    <a
-                      href="tel:+919048868444"
-                      className="block text-xs sm:text-sm text-[#FDF8F4] font-medium tracking-wide hover:text-[#DFC18A] transition-colors mt-0.5"
-                    >
-                      +91 9048868444
-                    </a>
-                  </div>
-                </div>
-
-                {/* 2. Email */}
-                <div className="flex items-start gap-4 group">
-                  <div className="w-11 h-11 rounded-full bg-[#2A1610] border border-[#DFC18A]/30 flex items-center justify-center shrink-0 text-[#DFC18A] group-hover:bg-[#C86A27] group-hover:text-white transition-all shadow-md">
-                    <Mail className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-serif text-sm sm:text-base font-semibold text-[#DFC18A]">
-                      Email
-                    </h3>
-                    <a
-                      href="mailto:isaitarang9@gmail.com"
-                      className="block text-xs sm:text-sm text-[#FDF8F4] font-medium hover:text-[#DFC18A] transition-colors break-all mt-0.5"
-                    >
-                      isaitarang9@gmail.com
-                    </a>
-                  </div>
-                </div>
-
-                {/* 3. Location */}
-                <div className="flex items-start gap-4 group">
-                  <div className="w-11 h-11 rounded-full bg-[#2A1610] border border-[#DFC18A]/30 flex items-center justify-center shrink-0 text-[#DFC18A] group-hover:bg-[#C86A27] group-hover:text-white transition-all shadow-md">
-                    <MapPin className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-serif text-sm sm:text-base font-semibold text-[#DFC18A]">
-                      Location
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#E2D5C8] font-light leading-relaxed mt-0.5">
-                      Divyadeepam, P.O. Pallikkunnu,
-                      <br />
-                      Kannur 670004
-                    </p>
-                  </div>
-                </div>
-
-                {/* 4. Business Hours */}
-                <div className="flex items-start gap-4 group">
-                  <div className="w-11 h-11 rounded-full bg-[#2A1610] border border-[#DFC18A]/30 flex items-center justify-center shrink-0 text-[#DFC18A] group-hover:bg-[#C86A27] group-hover:text-white transition-all shadow-md">
-                    <Clock className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-serif text-sm sm:text-base font-semibold text-[#DFC18A]">
-                      Business Hours
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#E2D5C8] font-light leading-relaxed mt-0.5">
-                      Monday - Saturday: 10AM - 5PM
-                      <br />
-                      <span className="text-[#C86A27] font-medium">Sunday: Closed</span>
-                    </p>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Direct WhatsApp Callout Button */}
-              <div className="mt-8 pt-6 border-t border-[#301D16] relative z-10">
+            <div className="space-y-3 text-center lg:text-left">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.28em] text-[#DFC18A]">
+                Personal Saree Concierge
+              </p>
+              <h2 className="hero-serif-heading text-2xl sm:text-3xl lg:text-4xl text-[#FDF8F4] leading-snug">
+                How can our weavers assist you today?
+              </h2>
+              <p className="text-sm text-[#B9A799] font-light leading-relaxed">
+                Select a topic below to pre-fill your enquiry subject. Every message submitted here is emailed directly to{' '}
                 <a
-                  href="https://wa.me/919048868444"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full bg-[#163326] hover:bg-[#1E4535] text-[#FDF8F4] border border-[#2A563E] text-xs font-semibold tracking-wider uppercase transition-all shadow-[0_4px_20px_rgba(22,51,38,0.55)] cursor-pointer"
+                  href={`mailto:${storeEmail}`}
+                  className="text-[#DFC18A] hover:underline break-all"
+                >
+                  {storeEmail}
+                </a>
+                .
+              </p>
+            </div>
+
+            {/* Quick-fill topic chips */}
+            <div className="space-y-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#9A877A] text-center lg:text-left">
+                Quick Topics
+              </p>
+              <div className="flex flex-wrap justify-center lg:justify-start gap-2">
+                {QUICK_TOPICS.map((topic) => {
+                  const active = formData.subject === topic;
+                  return (
+                    <button
+                      key={topic}
+                      type="button"
+                      onClick={() => handleSelectTopic(topic)}
+                      className={`px-3.5 py-2 rounded-full text-xs border transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#DFC18A] text-[#140B08] border-[#DFC18A] font-semibold'
+                          : 'bg-[#170E0B] text-[#C7B5A7] border-[#311F18] hover:border-[#DFC18A]/55 hover:text-[#FDF8F4]'
+                      }`}
+                    >
+                      {topic}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Studio Visit & WhatsApp Card */}
+            <div className="p-6 sm:p-7 rounded-2xl border border-[#2C1C16] bg-gradient-to-b from-[#170E0B] to-[#120A07] space-y-5">
+              <div className="space-y-1.5 text-center lg:text-left">
+                <span className="text-[10px] uppercase tracking-[0.24em] text-[#DFC18A] font-semibold">
+                  Visit Our Studio
+                </span>
+                <p className="hero-serif-heading text-xl text-[#FDF8F4]">
+                  Divyadeepam, Pallikkunnu
+                </p>
+                <p className="text-xs text-[#A99688] font-light leading-relaxed">
+                  P.O. Pallikkunnu, Kannur 670004, Kerala • Mon–Sat, 10:00 AM – 5:00 PM
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleWhatsAppDirect}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#163326] hover:bg-[#1E4535] border border-[#2A563E] text-[#FDF8F4] text-xs font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4 text-[#DFC18A]" />
-                  <span>Chat on WhatsApp Directly</span>
+                  <span>WhatsApp Us</span>
+                </button>
+                <a
+                  href="https://maps.google.com/?q=Pallikkunnu,+Kannur,+Kerala+670004"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-lg border border-[#3A261E] hover:border-[#DFC18A]/70 text-[#DFC18A] text-xs font-medium uppercase tracking-[0.14em] transition-colors"
+                >
+                  <span>Directions</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
                 </a>
               </div>
-
             </div>
           </motion.div>
 
-          {/* RIGHT: INTERACTIVE INQUIRY FORM */}
+          {/* Right Column: Clean Bordered Atelier Inquiry Form */}
           <motion.div
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.75, delay: 0.2 }}
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.1 }}
             className="lg:col-span-7"
           >
-            <div className="rounded-3xl bg-[#19100D] border border-[#332019] p-6 sm:p-10 shadow-xl relative overflow-hidden">
-
-              <div className="mb-6">
-                <p className="text-[10px] font-semibold tracking-[0.28em] uppercase text-[#DFC18A]">
-                  Leave a Message
+            <div className="rounded-2xl border border-[#2D1D16] bg-[#140C09] p-6 sm:p-10 shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+              <div className="mb-7 pb-5 border-b border-[#261712] text-center lg:text-left">
+                <p className="text-[10px] font-semibold tracking-[0.26em] uppercase text-[#DFC18A]">
+                  Direct Email Dispatch
                 </p>
-                <h3
-                  className="font-serif text-2xl sm:text-3xl text-[#FDF8F4] font-normal mt-1"
-                  style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', serif" }}
-                >
-                  Send Us an Inquiry
-                </h3>
-                <p className="text-xs sm:text-sm text-[#C7B5A7] font-light mt-1.5 leading-relaxed">
-                  Have a question about fabric purity, bridal sets, or express delivery? Write to us and our weavers & styling team will respond promptly.
-                </p>
+                <h2 className="hero-serif-heading text-2xl sm:text-3xl text-[#FDF8F4] mt-1">
+                  Write to Isai Tarang
+                </h2>
               </div>
 
-              {submitted ? (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="text-center py-12 px-6 rounded-2xl bg-[#163326]/30 border border-[#2A563E] space-y-4"
-                >
-                  <CheckCircle2 className="w-12 h-12 text-[#DFC18A] mx-auto" />
-                  <h4 className="font-serif text-xl text-[#FDF8F4]">
-                    Thank You for Your Message!
-                  </h4>
-                  <p className="text-xs sm:text-sm text-[#C7B5A7] max-w-md mx-auto leading-relaxed font-light">
-                    We have received your enquiry. One of our saree concierges will reach out to you within business hours.
-                  </p>
-                  <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setSubmitted(false)}
-                      className="px-6 py-2.5 rounded-full border border-[#DFC18A]/40 text-[#DFC18A] hover:bg-[#DFC18A]/10 text-xs uppercase tracking-wider transition-colors cursor-pointer"
-                    >
-                      Send Another Message
-                    </button>
-                  </div>
-                </motion.div>
-              ) : (
-                <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <AnimatePresence mode="wait">
+                {sentReceipt ? (
+                  <motion.div
+                    key="receipt"
+                    initial={{ opacity: 0, scale: 0.97 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="py-10 px-6 rounded-xl bg-[#163326]/25 border border-[#2A563E] text-center space-y-4"
+                  >
+                    <CheckCircle2 className="w-12 h-12 text-[#DFC18A] mx-auto" />
+                    <h3 className="hero-serif-heading text-2xl text-[#FDF8F4]">
+                      Message Sent Successfully
+                    </h3>
+                    <p className="text-sm text-[#D6C9BC] font-light max-w-md mx-auto leading-relaxed">
+                      Thank you, <strong className="text-[#FDF8F4] font-medium">{sentReceipt.name}</strong>. Your enquiry on{' '}
+                      <span className="text-[#DFC18A]">{sentReceipt.subject}</span> has been emailed to{' '}
+                      <span className="text-[#FDF8F4] break-all">{sentReceipt.adminEmail}</span>
+                      {sentReceipt.customerAckSent ? (
+                        <> and a confirmation copy was sent to <span className="text-[#FDF8F4] break-all">{sentReceipt.email}</span>.</>
+                      ) : (
+                        '.'
+                      )}
+                    </p>
+                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSentReceipt(null)}
+                        className="px-6 py-2.5 rounded-lg bg-[#DFC18A] hover:bg-[#F0D6A4] text-[#140B08] text-xs font-semibold uppercase tracking-[0.16em] cursor-pointer transition-colors"
+                      >
+                        Send Another Message
+                      </button>
+                      <Link
+                        to="/products"
+                        className="px-6 py-2.5 rounded-lg border border-[#3A261E] hover:border-[#DFC18A]/60 text-[#F4E7CC] text-xs uppercase tracking-[0.16em] transition-colors"
+                      >
+                        Browse Sarees
+                      </Link>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.form
+                    key="form"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    onSubmit={handleSubmit}
+                    className="space-y-6"
+                  >
+                    {errorMsg && (
+                      <div className="p-4 rounded-xl bg-[#3D1414]/60 border border-[#8A2D2D] flex items-start gap-3 text-left">
+                        <AlertCircle className="w-4 h-4 text-[#FF8A8A] shrink-0 mt-0.5" />
+                        <div className="space-y-2 text-xs text-[#F5D0D0] leading-relaxed">
+                          <p>{errorMsg}</p>
+                          <div className="flex flex-wrap gap-3 pt-1">
+                            <a
+                              href={mailtoFallbackHref}
+                              className="text-[#DFC18A] underline underline-offset-4 font-medium hover:text-[#FDF8F4]"
+                            >
+                              Open in Email App →
+                            </a>
+                            <button
+                              type="button"
+                              onClick={handleWhatsAppDirect}
+                              className="text-[#DFC18A] underline underline-offset-4 font-medium hover:text-[#FDF8F4] cursor-pointer"
+                            >
+                              Send via WhatsApp →
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                      <div>
+                        <label
+                          htmlFor="contact-name"
+                          className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC18A] mb-2"
+                        >
+                          Full Name <span className="text-[#D4855A]">*</span>
+                        </label>
+                        <input
+                          id="contact-name"
+                          type="text"
+                          required
+                          autoComplete="name"
+                          placeholder="Ananya Menon"
+                          value={formData.name}
+                          onChange={handleChange('name')}
+                          className="w-full bg-transparent border-b border-[#3A261E] focus:border-[#DFC18A] py-2.5 text-sm text-[#FDF8F4] placeholder:text-[#6E5D53] outline-none transition-colors"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="contact-phone"
+                          className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC18A] mb-2"
+                        >
+                          Phone Number
+                        </label>
+                        <input
+                          id="contact-phone"
+                          type="tel"
+                          autoComplete="tel"
+                          placeholder="+91 98765 43210"
+                          value={formData.phone}
+                          onChange={handleChange('phone')}
+                          className="w-full bg-transparent border-b border-[#3A261E] focus:border-[#DFC18A] py-2.5 text-sm text-[#FDF8F4] placeholder:text-[#6E5D53] outline-none transition-colors"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                      <div>
+                        <label
+                          htmlFor="contact-email"
+                          className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC18A] mb-2"
+                        >
+                          Email Address <span className="text-[#D4855A]">*</span>
+                        </label>
+                        <input
+                          id="contact-email"
+                          type="email"
+                          required
+                          autoComplete="email"
+                          placeholder="ananya@example.com"
+                          value={formData.email}
+                          onChange={handleChange('email')}
+                          className="w-full bg-transparent border-b border-[#3A261E] focus:border-[#DFC18A] py-2.5 text-sm text-[#FDF8F4] placeholder:text-[#6E5D53] outline-none transition-colors"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="contact-subject"
+                          className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC18A] mb-2"
+                        >
+                          Subject
+                        </label>
+                        <input
+                          id="contact-subject"
+                          type="text"
+                          placeholder="Bridal Silk Consultation"
+                          value={formData.subject}
+                          onChange={handleChange('subject')}
+                          className="w-full bg-transparent border-b border-[#3A261E] focus:border-[#DFC18A] py-2.5 text-sm text-[#FDF8F4] placeholder:text-[#6E5D53] outline-none transition-colors"
+                        />
+                      </div>
+                    </div>
+
                     <div>
-                      <label className="block text-xs text-[#C7B5A7] font-medium mb-1.5">
-                        Your Name <span className="text-[#D4855A]">*</span>
+                      <label
+                        htmlFor="contact-message"
+                        className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC18A] mb-2"
+                      >
+                        Your Message <span className="text-[#D4855A]">*</span>
                       </label>
-                      <input
-                        type="text"
+                      <textarea
+                        id="contact-message"
                         required
-                        placeholder="e.g. Ananya Menon"
-                        value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        className="w-full bg-[#120B09] border border-[#3A241B] focus:border-[#DFC18A] rounded-xl px-4 py-3 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#7E6D62] outline-none transition-colors"
+                        rows={5}
+                        placeholder="Share the saree style, weave, occasion, or question you have in mind..."
+                        value={formData.message}
+                        onChange={handleChange('message')}
+                        className="w-full bg-[#100907] border border-[#322019] focus:border-[#DFC18A] rounded-xl p-4 text-sm text-[#FDF8F4] placeholder:text-[#6E5D53] outline-none transition-colors resize-none"
                       />
                     </div>
-                    <div>
-                      <label className="block text-xs text-[#C7B5A7] font-medium mb-1.5">
-                        Phone Number
-                      </label>
-                      <input
-                        type="tel"
-                        placeholder="e.g. +91 98765 43210"
-                        value={formData.phone}
-                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                        className="w-full bg-[#120B09] border border-[#3A241B] focus:border-[#DFC18A] rounded-xl px-4 py-3 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#7E6D62] outline-none transition-colors"
-                      />
+
+                    <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                      <button
+                        type="submit"
+                        disabled={sending}
+                        className="hero-btn-gold flex-1 sm:flex-none inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-lg text-[#1A0E07] text-xs font-semibold tracking-[0.16em] uppercase transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-[0_6px_22px_rgba(223,167,77,0.28)]"
+                      >
+                        {sending ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin text-[#1A0E07]" />
+                            <span className="text-[#1A0E07]">Sending...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-[#1A0E07]">Send Message</span>
+                            <Send className="w-3.5 h-3.5 text-[#1A0E07]" />
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleWhatsAppDirect}
+                        className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg border border-[#3A261E] hover:border-[#DFC18A]/70 text-[#F4E7CC] text-xs font-medium tracking-[0.14em] uppercase transition-colors cursor-pointer"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5 text-[#DFC18A]" />
+                        <span>Send via WhatsApp</span>
+                      </button>
                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs text-[#C7B5A7] font-medium mb-1.5">
-                        Email Address <span className="text-[#D4855A]">*</span>
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        placeholder="e.g. ananya@example.com"
-                        value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className="w-full bg-[#120B09] border border-[#3A241B] focus:border-[#DFC18A] rounded-xl px-4 py-3 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#7E6D62] outline-none transition-colors"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-[#C7B5A7] font-medium mb-1.5">
-                        Subject / Topic
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Bridal Silk Consultation"
-                        value={formData.subject}
-                        onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                        className="w-full bg-[#120B09] border border-[#3A241B] focus:border-[#DFC18A] rounded-xl px-4 py-3 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#7E6D62] outline-none transition-colors"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs text-[#C7B5A7] font-medium mb-1.5">
-                      Your Message <span className="text-[#D4855A]">*</span>
-                    </label>
-                    <textarea
-                      required
-                      rows={5}
-                      placeholder="Tell us about the saree you are looking for, color preferences, or any questions..."
-                      value={formData.message}
-                      onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                      className="w-full bg-[#120B09] border border-[#3A241B] focus:border-[#DFC18A] rounded-xl px-4 py-3 text-xs sm:text-sm text-[#FDF8F4] placeholder-[#7E6D62] outline-none transition-colors resize-none"
-                    />
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
-                    <button
-                      type="submit"
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-full bg-[#C86A27] hover:bg-[#DB7B32] text-white text-xs font-semibold tracking-wider uppercase transition-all shadow-[0_4px_20px_rgba(200,106,39,0.4)] cursor-pointer"
-                    >
-                      <span>Submit Message</span>
-                      <Send className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleWhatsAppDirect}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-[#DFC18A]/40 text-[#DFC18A] hover:bg-[#DFC18A]/10 text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      <span>Send via WhatsApp</span>
-                    </button>
-                  </div>
-                </form>
-              )}
-
+                  </motion.form>
+                )}
+              </AnimatePresence>
             </div>
           </motion.div>
-
         </div>
       </section>
-
-      {/* ── 3. STORE LOCATION BANNER ── */}
-      <section className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-[#261711]">
-        <div className="p-8 sm:p-12 rounded-3xl bg-gradient-to-r from-[#170E0B] via-[#20140F] to-[#170E0B] border border-[#3A241B] text-center max-w-3xl mx-auto">
-          <MapPin className="w-8 h-8 text-[#DFC18A] mx-auto mb-3" />
-          <h3
-            className="font-serif text-2xl sm:text-3xl text-[#FDF8F4] font-normal mb-2"
-            style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', serif" }}
-          >
-            Visit Our Design Studio
-          </h3>
-          <p className="text-xs sm:text-sm text-[#C7B5A7] font-light max-w-md mx-auto leading-relaxed mb-6">
-            Divyadeepam, P.O. Pallikkunnu, Kannur 670004, Kerala.
-            <br />
-            Open Monday through Saturday from 10:00 AM to 5:00 PM.
-          </p>
-          <a
-            href="https://maps.google.com/?q=Pallikkunnu,+Kannur,+Kerala+670004"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-[#DFC18A] text-[#DFC18A] hover:bg-[#DFC18A] hover:text-[#120B09] text-xs font-semibold tracking-wider uppercase transition-all cursor-pointer"
-          >
-            <span>Open in Google Maps</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </a>
-        </div>
-      </section>
-
     </div>
   );
 }

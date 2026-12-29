@@ -30,7 +30,7 @@ export default function CustomerProfile() {
   const fetchCustomerOrders = async () => {
     if (!user?.email && !user?.id) return;
 
-    // 1. Immediately read local orders (0 ms)
+    // 1. Immediately read local orders belonging to this customer (0 ms)
     try {
       const local = orderService.getLocalOrders();
       const uEmail = user.email ? user.email.toLowerCase().trim() : null;
@@ -39,13 +39,10 @@ export default function CustomerProfile() {
       const matching = local.filter((o) => {
         const loUserId = o.user_id ? String(o.user_id).toLowerCase().trim() : null;
         const loEmail = (o.customer_email || o.shipping_address?.email || o.profiles?.email || '').toLowerCase().trim();
-        const loName = (o.customer_name || o.shipping_address?.name || '').toLowerCase().trim();
 
         return (
           (uId && loUserId && uId === loUserId) ||
-          (uEmail && loEmail && uEmail === loEmail) ||
-          (uEmail && loName && uEmail.split('@')[0] === loName) ||
-          (!loUserId && !loEmail)
+          (uEmail && loEmail && uEmail === loEmail)
         );
       });
 
@@ -56,16 +53,25 @@ export default function CustomerProfile() {
       // Fallback
     }
 
-    // 2. Fetch from Supabase in background
+    // 2. Fetch live orders from Supabase belonging only to this customer
     try {
+      const filters = [];
+      if (user.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(user.id))) {
+        filters.push(`user_id.eq.${user.id}`);
+      }
+      if (user.email) {
+        filters.push(`customer_email.eq.${user.email}`);
+      }
+      if (filters.length === 0) return;
+
       const { data } = await supabase
         .from('orders')
         .select('*')
-        .or(`customer_email.eq.${user.email},user_id.eq.${user.id}`)
+        .or(filters.join(','))
         .order('created_at', { ascending: false })
         .limit(5);
 
-      if (data && data.length > 0) setRecentOrders(data);
+      if (Array.isArray(data)) setRecentOrders(data);
     } catch (err) {
       console.warn('Notice loading customer orders:', err);
     }
@@ -124,7 +130,7 @@ export default function CustomerProfile() {
 
               <div>
                 <h3 className="font-serif text-lg font-semibold text-[#FDF8F4]">{name || 'Valued Patron'}</h3>
-                <p className="text-xs text-[#8E7B6F] font-mono mt-0.5">{email}</p>
+                <p className="text-xs text-[#8E7B6F] font-sans mt-0.5">{email}</p>
                 <span className="inline-flex items-center gap-1 mt-2.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#160E0B] text-[#4ADE80] border border-[#4ADE80]/30">
                   <ShieldCheck className="w-3 h-3 text-[#4ADE80]" /> Verified Patron
                 </span>
@@ -195,7 +201,7 @@ export default function CustomerProfile() {
                       className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl bg-[#160E0B] border border-[#35221B] gap-2 text-xs"
                     >
                       <div>
-                        <span className="font-mono text-[#FDF8F4] font-semibold block">
+                        <span className="font-sans tabular-nums text-[#FDF8F4] font-semibold block">
                           Order #{ord.id.slice(0, 8)}
                         </span>
                         <span className="text-[#8E7B6F] text-[10px]">

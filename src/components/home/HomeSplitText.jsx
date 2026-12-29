@@ -16,6 +16,7 @@ if (typeof window !== 'undefined') {
  */
 export default function HomeSplitText({
   variant = 'desktop', // 'desktop' | 'mobile'
+  showSecondLine = true,
   className = '',
 }) {
   const containerRef = useRef(null);
@@ -133,28 +134,32 @@ export default function HomeSplitText({
       {isMobile ? (
         <h1
           ref={textRef}
-          className="text font-serif leading-[1.1] text-[#FDF8F4] drop-shadow-[0_4px_20px_rgba(0,0,0,0.95)]"
+          className="hero-serif-heading text leading-[1.1] text-[#FDF8F4] drop-shadow-[0_4px_20px_rgba(0,0,0,0.95)]"
           style={{
-            fontFamily: "'Playfair Display', 'Cormorant Garamond', serif",
-            fontSize: 'clamp(1.95rem, 8.5vw, 2.75rem)',
+            fontSize: 'clamp(1.6rem, 6.8vw, 2.35rem)',
           }}
         >
-          <span className="block text-[#FDF8F4] font-normal">Woven in Heritage.</span>
-          <span className="block italic font-light text-[#D4855A] mt-0.5">Worn with Grace.</span>
+          <span className="block text-[#FDF8F4] font-semibold">Woven in Heritage.</span>
+          {showSecondLine && (
+            <span className="hero-grace-text block md:hidden font-medium text-[#E5C58A] mt-0.5 text-[1.18em]">
+              Worn with Grace.
+            </span>
+          )}
         </h1>
       ) : (
         <h1
           ref={textRef}
-          className="text font-serif text-5xl xl:text-6xl 2xl:text-7xl font-normal text-[#FDF8F4] leading-[1.1] drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
-          style={{
-            fontFamily: "'Playfair Display', 'Cormorant Garamond', serif",
-          }}
+          className="hero-serif-heading text text-2xl xl:text-[28px] 2xl:text-[32px] font-semibold text-[#FDF8F4] leading-[1.15] drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]"
         >
           Woven in Heritage.
-          <br />
-          <span className="italic font-light text-[#D4855A]">
-            Worn with Grace.
-          </span>
+          {showSecondLine && (
+            <>
+              <br />
+              <span className="hero-grace-text font-medium text-[#E5C58A] text-[1.15em]">
+                Worn with Grace.
+              </span>
+            </>
+          )}
         </h1>
       )}
     </div>

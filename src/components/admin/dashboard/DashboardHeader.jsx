@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, Boxes, TrendingUp, ArrowUpRight } from 'lucide-react';
+import { RefreshCw, Boxes, TrendingUp, CalendarDays, ArrowUpRight } from 'lucide-react';
 
 export default function DashboardHeader({ onRefresh, loading }) {
   return (
@@ -39,6 +39,14 @@ export default function DashboardHeader({ onRefresh, loading }) {
           >
             <Boxes className="w-4 h-4 text-[#D4AF37]" />
             <span>Manage Inventory</span>
+          </Link>
+
+          <Link
+            to="/admin/daily-report"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#161B26] border border-[#D4AF37]/40 text-[#F5E6BE] hover:bg-[#1E2534] hover:border-[#D4AF37] transition-all text-xs uppercase tracking-wider font-bold cursor-pointer"
+          >
+            <CalendarDays className="w-4 h-4 text-[#D4AF37]" />
+            <span>Daily Report</span>
           </Link>
 
           <Link

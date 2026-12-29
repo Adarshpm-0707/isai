@@ -2,20 +2,21 @@ import React from 'react';
 import useHomeData from '../hooks/useHomeData';
 import HeroSection from '../components/layout/HeroSection';
 import FaqSection from '../components/layout/FaqSection';
-import HomeCategoriesCarousel from '../components/home/HomeCategoriesCarousel';
 import HomeNewlyArrived from '../components/home/HomeNewlyArrived';
 import HomeFeaturedProducts from '../components/home/HomeFeaturedProducts';
+import HomeSocialGallery from '../components/home/HomeSocialGallery';
+import HomeCustomerReviews from '../components/home/HomeCustomerReviews';
 
 export default function Home() {
   const {
     products,
     activeFilter,
     setActiveFilter,
-    carouselHeight,
-    categoryCarouselItems,
     newlyArrivedProducts,
     productFilterCategories,
     featuredProducts,
+    socialPostProducts,
+    customerReviews,
   } = useHomeData();
 
   return (
@@ -23,16 +24,10 @@ export default function Home() {
       {/* ── 1. HERO SECTION ── */}
       <HeroSection />
 
-      {/* ── 2. CATEGORIES SECTION (3D CIRCULAR CAROUSEL) ── */}
-      <HomeCategoriesCarousel
-        carouselHeight={carouselHeight}
-        categoryCarouselItems={categoryCarouselItems}
-      />
-
-      {/* ── 3. NEWLY ARRIVED SECTION ── */}
+      {/* ── 2. NEWLY ARRIVED SECTION ── */}
       <HomeNewlyArrived newlyArrivedProducts={newlyArrivedProducts} />
 
-      {/* ── 4. FEATURED PRODUCTS SECTION ── */}
+      {/* ── 3. FEATURED PRODUCTS SECTION ── */}
       <HomeFeaturedProducts
         products={products}
         featuredProducts={featuredProducts}
@@ -41,7 +36,13 @@ export default function Home() {
         setActiveFilter={setActiveFilter}
       />
 
-      {/* ── 5. FREQUENTLY ASKED QUESTIONS (FAQ) ── */}
+      {/* ── 4. SOCIAL POSTS GALLERY (INSTAGRAM & FACEBOOK) ── */}
+      <HomeSocialGallery products={socialPostProducts} />
+
+      {/* ── 5. CUSTOMER REVIEWS MARQUEE ── */}
+      <HomeCustomerReviews reviews={customerReviews} />
+
+      {/* ── 6. FREQUENTLY ASKED QUESTIONS (FAQ) ── */}
       <FaqSection />
     </div>
   );
