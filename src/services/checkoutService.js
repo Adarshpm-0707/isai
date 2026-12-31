@@ -54,84 +54,153 @@ export const checkoutService = {
       height += (Number(prod.height ?? item?.height) > 0 ? Number(prod.height ?? item?.height) : 3) * qty;
     }
 
+    const safeWeight = Number((weight > 0 ? weight : 0.25).toFixed(3));
+    const safeLength = Number((length > 0 ? length : 22).toFixed(2));
+    const safeWidth = Number((width > 0 ? width : 18).toFixed(2));
+    const safeHeight = Number((height > 0 ? height : 3).toFixed(2));
+
     const params = new URLSearchParams({
       pincode: pin,
-      weight: String(Number((weight > 0 ? weight : 0.25).toFixed(3))),
-      length: String(Number((length > 0 ? length : 22).toFixed(2))),
-      width: String(Number((width > 0 ? width : 18).toFixed(2))),
-      height: String(Number((height > 0 ? height : 3).toFixed(2))),
+      weight: String(safeWeight),
+      length: String(safeLength),
+      width: String(safeWidth),
+      height: String(safeHeight),
     });
 
+    const normalizeEtaPayload = (data) => {
+      const resolvedIsKerala =
+        typeof data.is_kerala === 'boolean' ? data.is_kerala : isKerala;
+      const hasServerCharge =
+        data.delivery_charge !== undefined &&
+        data.delivery_charge !== null &&
+        Number.isFinite(Number(data.delivery_charge));
+      const resolvedCharge = resolvedIsKerala
+        ? 0
+        : hasServerCharge
+        ? Math.max(0, Number(data.delivery_charge))
+        : null;
+      const rawDays = Number(data.estimated_days);
+      const estimatedDaysNum = Number.isFinite(rawDays) && rawDays > 0 ? rawDays : null;
+      const estimatedDaysText = estimatedDaysNum
+        ? `${estimatedDaysNum} ${estimatedDaysNum === 1 ? 'day' : 'days'}`
+        : typeof data.estimated_days === 'string' && data.estimated_days.trim()
+        ? data.estimated_days.trim()
+        : fallbackLabel;
+
+      return {
+        success: true,
+        available: Boolean(data.serviceable),
+        serviceable: Boolean(data.serviceable),
+        is_kerala: resolvedIsKerala,
+        is_free_shipping: resolvedIsKerala,
+        delivery_charge: resolvedCharge,
+        rate_missing: Boolean(data.serviceable && !resolvedIsKerala && resolvedCharge === null),
+        estimated_days_num: estimatedDaysNum,
+        estimated_days: estimatedDaysText,
+        etd: data.etd || (estimatedDaysNum ? estimatedDaysText : fallbackLabel),
+        courier_name: data.courier_name || data.preferred_courier || 'Shiprocket Courier',
+        preferred_available: Boolean(data.preferred_available),
+        preferred_courier: data.preferred_courier || 'Ekart Logistics Surface',
+        pincode: data.pincode || pin,
+        message: data.message || null,
+        couriers: Array.isArray(data.couriers) ? data.couriers : [],
+      };
+    };
+
+    const apiBase = String(
+      (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || ''
+    ).replace(/\/+$/, '');
+    const apiUrl = `${apiBase}/api/shipping/check-eta?${params.toString()}`;
+
+    // 1. Primary path: Node / Vercel backend API (/api/shipping/check-eta)
     try {
-      const res = await withTimeout(fetch(`/api/shipping/check-eta?${params.toString()}`), 8000);
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
-        const resolvedIsKerala =
-          typeof data.is_kerala === 'boolean' ? data.is_kerala : isKerala;
-        const hasServerCharge =
-          data.delivery_charge !== undefined &&
-          data.delivery_charge !== null &&
-          Number.isFinite(Number(data.delivery_charge));
-        const resolvedCharge = resolvedIsKerala
-          ? 0
-          : hasServerCharge
-          ? Math.max(0, Number(data.delivery_charge))
-          : null;
-        return {
-          available: Boolean(data.serviceable),
-          serviceable: Boolean(data.serviceable),
-          is_kerala: resolvedIsKerala,
-          is_free_shipping: resolvedIsKerala,
-          delivery_charge: resolvedCharge,
-          rate_missing: Boolean(data.serviceable && !resolvedIsKerala && resolvedCharge === null),
-          estimated_days: data.estimated_days
-            ? `${data.estimated_days} ${data.estimated_days === 1 ? 'day' : 'days'}`
-            : fallbackLabel,
-          etd: data.etd || fallbackLabel,
-          courier_name: data.courier_name || data.preferred_courier || 'Shiprocket Courier',
-          pincode: data.pincode || pin,
-          message: data.message || null,
-        };
+      const res = await withTimeout(fetch(apiUrl), 10000);
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && (data?.success || typeof data?.serviceable === 'boolean')) {
+          return normalizeEtaPayload(data);
+        }
       }
     } catch {
-      // Fallback safely when API unreachable
+      // Static hosts (Firebase Hosting / Netlify) or slow mobile networks fall through to Supabase Edge Function
+    }
+
+    // 2. Fallback path for live static hosting (Firebase Hosting / Netlify): Supabase Edge Function
+    //    (Uses the deployed Edge Function URL slug; override anytime via VITE_ETA_FUNCTION_NAME)
+    const primaryFn = String(
+      (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ETA_FUNCTION_NAME) ||
+        'super-service'
+    ).trim();
+    const candidateFns = Array.from(new Set([primaryFn, 'check-shiprocket-eta'].filter(Boolean)));
+    for (const fnName of candidateFns) {
+      try {
+        const { data, error } = await withTimeout(
+          supabase.functions.invoke(fnName, {
+            body: {
+              delivery_postcode: pin,
+              pincode: pin,
+              weight: safeWeight,
+              length: safeLength,
+              width: safeWidth,
+              height: safeHeight,
+            },
+          }),
+          10000
+        );
+        if (!error && data && (data.success || typeof data.serviceable === 'boolean')) {
+          return normalizeEtaPayload(data);
+        }
+      } catch {
+        // Try next candidate slug
+      }
     }
 
     return {
-      available: true,
-      serviceable: true,
+      success: false,
+      live_unavailable: true,
+      available: isKerala,
+      serviceable: isKerala,
       is_kerala: isKerala,
       is_free_shipping: isKerala,
       delivery_charge: isKerala ? 0 : null,
       rate_missing: !isKerala,
+      estimated_days_num: null,
       estimated_days: fallbackLabel,
       etd: fallbackLabel,
       courier_name: isKerala ? 'Ekart Logistics Surface' : 'Isai Royal Express Delivery',
       pincode: pin,
+      message: 'Live delivery estimator is temporarily unavailable. Please try again shortly.',
     };
   },
 
   async checkDeliveryEta(delivery_postcode) {
-    try {
-      const { data, error } = await withTimeout(
-        supabase.functions.invoke('check-shiprocket-eta', {
-          body: { delivery_postcode },
-        }),
-        1200
-      );
-      if (!error && data) return data;
-    } catch {
-      // fallback
+    const primaryFn = String(
+      (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ETA_FUNCTION_NAME) ||
+        'super-service'
+    ).trim();
+    for (const fnName of Array.from(new Set([primaryFn, 'check-shiprocket-eta'].filter(Boolean)))) {
+      try {
+        const { data, error } = await withTimeout(
+          supabase.functions.invoke(fnName, {
+            body: { delivery_postcode },
+          }),
+          10000
+        );
+        if (!error && data) return data;
+      } catch {
+        // try next slug
+      }
     }
 
     const pin = String(delivery_postcode || '').trim();
     const prefix = Number(pin.slice(0, 3));
     const isKerala = /^\d{6}$/.test(pin) && prefix >= 670 && prefix <= 695 && !/^68255\d$/.test(pin);
     return {
-      success: true,
+      success: false,
       courier_name: 'Isai Royal Express Delivery',
       etd: isKerala ? 'Estimated by PIN code (Kerala)' : 'Estimated by PIN code',
-      estimated_days: isKerala ? 7 : 14,
+      estimated_days: null,
       is_kerala: isKerala,
       postcode: delivery_postcode,
     };

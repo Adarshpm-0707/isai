@@ -25,7 +25,14 @@ export default function CheckoutAddressForm({
   checkingEta,
   etaInfo,
 }) {
-  const etaLabel = etaInfo?.etd || etaInfo?.estimated_days || 'Calculated by PIN code';
+  const hasDays = Boolean(etaInfo?.estimated_days_num);
+  const etaLabel = hasDays
+    ? etaInfo?.etd && etaInfo.etd !== etaInfo.estimated_days
+      ? `${etaInfo.estimated_days} (Est. ${etaInfo.etd})`
+      : etaInfo.estimated_days
+    : etaInfo?.etd && etaInfo.etd !== 'Estimated by PIN code'
+    ? etaInfo.etd
+    : null;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -311,11 +318,19 @@ export default function CheckoutAddressForm({
                 </span>
               ) : isKeralaPin ? (
                 <span>
-                  Delivery available via <strong className="text-[#FDF8F4]">{etaInfo.courier_name}</strong> &bull; Estimated arrival: <strong className="text-emerald-300">{etaLabel}</strong> (Free Delivery in Kerala)
+                  Delivery available via <strong className="text-[#FDF8F4]">{etaInfo.courier_name}</strong>
+                  {etaLabel ? (
+                    <> &bull; Estimated arrival: <strong className="text-emerald-300">{etaLabel}</strong></>
+                  ) : null}{' '}
+                  (Free Delivery in Kerala)
                 </span>
               ) : hasOutsideCharge ? (
                 <span>
-                  Delivery available via <strong className="text-[#FDF8F4]">{etaInfo.courier_name}</strong> &bull; Estimated arrival: <strong className="text-emerald-300">{etaLabel}</strong> &bull; <strong className="text-[#DFC18A]">Delivery Charge: ₹{chargeVal.toLocaleString('en-IN')}</strong>
+                  Delivery available via <strong className="text-[#FDF8F4]">{etaInfo.courier_name}</strong>
+                  {etaLabel ? (
+                    <> &bull; Estimated arrival: <strong className="text-emerald-300">{etaLabel}</strong></>
+                  ) : null}{' '}
+                  &bull; <strong className="text-[#DFC18A]">Delivery Charge: ₹{chargeVal.toLocaleString('en-IN')}</strong>
                 </span>
               ) : (
                 <span>

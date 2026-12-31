@@ -136,12 +136,16 @@ serve(async (req: Request) => {
         if (!chosen) {
           return new Response(
             JSON.stringify({
+              success: true,
               serviceable: false,
               is_kerala: isKerala,
               is_free_shipping: isKerala,
+              preferred_available: false,
+              preferred_courier: Deno.env.get("SHIPROCKET_COURIER_NAME") || "Ekart Logistics Surface",
               delivery_charge: isKerala ? 0 : null,
               pincode: deliveryPostcode,
               courier_name: "Ekart Logistics Surface",
+              couriers: [],
               message: isKerala
                 ? "Ekart Logistics Surface is currently unavailable for this Kerala PIN code."
                 : "Delivery is currently unavailable for this PIN code.",
@@ -156,17 +160,47 @@ serve(async (req: Request) => {
           : Number.isFinite(baseRate) && baseRate > 0
           ? Math.ceil(baseRate + OUTSIDE_KERALA_DELIVERY_MARKUP)
           : null;
+        const preferredLabel = Deno.env.get("SHIPROCKET_COURIER_NAME") || "Ekart Logistics Surface";
+        const selectedIsPreferred =
+          Number(chosen.courier_company_id) === preferredId ||
+          String(chosen.courier_name || "").trim().toLowerCase() === preferredName;
+        const estDays = Number(chosen.estimated_delivery_days) || null;
+        const couriers = eligible
+          .map((c: any) => {
+            const cId = Number(c.courier_company_id);
+            const cName = String(c.courier_name || "").trim();
+            const cDays = Number(c.estimated_delivery_days) || null;
+            const isSurface = c.is_surface !== false && !cName.toLowerCase().includes(" air");
+            return {
+              id: cId,
+              name: cName,
+              is_surface: isSurface,
+              is_preferred: isSurface && (cId === preferredId || cName.toLowerCase() === preferredName),
+              is_selected: cId === Number(chosen.courier_company_id),
+              estimated_days: cDays,
+              etd: c.etd || (cDays ? `${cDays} days` : null),
+            };
+          })
+          .sort((a: any, b: any) => {
+            if (a.is_selected !== b.is_selected) return a.is_selected ? -1 : 1;
+            if (a.is_preferred !== b.is_preferred) return a.is_preferred ? -1 : 1;
+            return (a.estimated_days || 99) - (b.estimated_days || 99);
+          });
 
         return new Response(
           JSON.stringify({
+            success: true,
             serviceable: true,
             is_kerala: isKerala,
             is_free_shipping: isKerala,
+            preferred_available: selectedIsPreferred,
+            preferred_courier: preferredLabel,
             delivery_charge: deliveryCharge,
             pincode: deliveryPostcode,
             courier_name: chosen.courier_name,
-            estimated_days: Number(chosen.estimated_delivery_days) || null,
-            etd: chosen.etd || "Estimated by PIN code",
+            estimated_days: estDays,
+            etd: chosen.etd || (estDays ? `${estDays} days` : "Estimated by PIN code"),
+            couriers,
           }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
@@ -176,6 +210,7 @@ serve(async (req: Request) => {
     // Never expose raw courier freight rates or fake outside-Kerala charges
     return new Response(
       JSON.stringify({
+        success: false,
         serviceable: isKerala,
         is_kerala: isKerala,
         is_free_shipping: isKerala,
@@ -183,8 +218,9 @@ serve(async (req: Request) => {
         pincode: deliveryPostcode,
         courier_name: isKerala ? "Ekart Logistics Surface" : "Shiprocket Courier",
         etd: "Estimated by PIN code",
+        message: "Live delivery estimator is temporarily unavailable.",
       }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err: any) {
     return new Response(JSON.stringify({ error: err.message }), {

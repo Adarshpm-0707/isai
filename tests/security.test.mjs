@@ -445,9 +445,19 @@ await test('Frontend cleanups: no dev server message leak, clean hooks', () => {
   const addr = fs.readFileSync(path.join(ROOT, 'src/components/checkout/CheckoutAddressForm.jsx'), 'utf8');
   const hook = fs.readFileSync(path.join(ROOT, 'src/hooks/useCheckout.js'), 'utf8');
   const admOrd = fs.readFileSync(path.join(ROOT, 'src/hooks/useAdminOrderDetails.js'), 'utf8');
+  const checker = fs.readFileSync(path.join(ROOT, 'src/components/product/DeliveryPincodeChecker.jsx'), 'utf8');
+  const chkSvc = fs.readFileSync(path.join(ROOT, 'src/services/checkoutService.js'), 'utf8');
+  const etaEdge = fs.readFileSync(path.join(ROOT, 'supabase/functions/check-shiprocket-eta/index.ts'), 'utf8');
   assert.ok(!addr.includes('npm run dev'));
   assert.ok(!hook.includes('npm run dev'));
   assert.ok(!admOrd.includes('.or('));
+  assert.ok(checker.includes('checkoutService.checkServiceability('));
+  assert.ok(!checker.includes('restart server'));
+  assert.ok(chkSvc.includes("supabase.functions.invoke(fnName"));
+  assert.ok(chkSvc.includes("'super-service'"));
+  assert.ok(chkSvc.includes("contentType.includes('application/json')"));
+  assert.ok(chkSvc.includes('VITE_API_BASE_URL'));
+  assert.ok(etaEdge.includes('success: true'));
 });
 
 console.log(`\nALL ${passed} SECURITY & REGRESSION TESTS PASSED`);
