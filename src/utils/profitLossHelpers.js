@@ -113,9 +113,11 @@ export function calculateDailyReportForDate(orders = [], products = [], dateKey)
           name: it.name,
           category: it.category || 'Pure Silk',
           unitPrice: it.unitPrice,
+          unitRegularPrice: it.unitRegularPrice || it.unitPrice,
           unitCost: it.unitCost,
           qty: 0,
           lineRevenue: 0,
+          lineRegularRevenue: 0,
           lineCost: 0,
           lineProfit: 0,
           hasEstimatedCost: false,
@@ -124,8 +126,12 @@ export function calculateDailyReportForDate(orders = [], products = [], dateKey)
       const entry = itemsMap[key];
       entry.qty += it.qty;
       entry.lineRevenue += it.lineRevenue;
+      entry.lineRegularRevenue += it.lineRegularRevenue || it.unitPrice * it.qty;
       entry.lineCost += it.lineCost;
       entry.lineProfit += it.lineProfit;
+      if (it.unitRegularPrice > entry.unitRegularPrice) {
+        entry.unitRegularPrice = it.unitRegularPrice;
+      }
       if (it.hasEstimatedCost) entry.hasEstimatedCost = true;
     });
   });
@@ -225,12 +231,14 @@ export function calculateProfitLossMetrics(filteredOrders = [], products = []) {
       categoryRevenueMap[cat] = (categoryRevenueMap[cat] || 0) + it.lineRevenue;
 
       const prodName = it.name || 'Heritage Saree';
-      if (!productPerformanceMap[prodName]) {
-        productPerformanceMap[prodName] = {
+      const perfKey = `${prodName}__${it.unitPrice}`;
+      if (!productPerformanceMap[perfKey]) {
+        productPerformanceMap[perfKey] = {
           name: prodName,
           category: cat,
           unitsSold: 0,
           revenue: 0,
+          regularRevenue: 0,
           cost: 0,
           profit: 0,
           minPrice: it.unitPrice,
@@ -238,9 +246,10 @@ export function calculateProfitLossMetrics(filteredOrders = [], products = []) {
           hasEstimatedCost: false,
         };
       }
-      const pEntry = productPerformanceMap[prodName];
+      const pEntry = productPerformanceMap[perfKey];
       pEntry.unitsSold += it.qty;
       pEntry.revenue += it.lineRevenue;
+      pEntry.regularRevenue += it.lineRegularRevenue || it.lineRevenue;
       pEntry.cost += it.lineCost;
       pEntry.profit += it.lineProfit;
       if (it.unitPrice > 0) {
@@ -281,13 +290,28 @@ export function calculateProfitLossMetrics(filteredOrders = [], products = []) {
     grossRevenue > 0 ? ((netProfit / grossRevenue) * 100).toFixed(1) : '0.0';
 
   const topSarees = Object.values(productPerformanceMap)
-    .map((s) => ({
-      ...s,
-      unitPrice: s.unitsSold > 0 ? Math.round(s.revenue / s.unitsSold) : 0,
-      unitCost: s.unitsSold > 0 ? Math.round(s.cost / s.unitsSold) : 0,
-      marginPercent:
-        s.revenue > 0 ? ((s.profit / s.revenue) * 100).toFixed(1) : '0.0',
-    }))
+    .map((s) => {
+      const avgUnitPrice = s.unitsSold > 0 ? Math.round(s.revenue / s.unitsSold) : 0;
+      const avgRegularPrice =
+        s.unitsSold > 0 ? Math.round(s.regularRevenue / s.unitsSold) : avgUnitPrice;
+      const avgUnitCost = s.unitsSold > 0 ? Math.round(s.cost / s.unitsSold) : 0;
+      const unitDiscount = Math.max(0, avgRegularPrice - avgUnitPrice);
+      const discountPercent =
+        avgRegularPrice > 0 && unitDiscount > 0
+          ? Math.round((unitDiscount / avgRegularPrice) * 100)
+          : 0;
+      return {
+        ...s,
+        unitPrice: avgUnitPrice,
+        unitRegularPrice: avgRegularPrice,
+        unitDiscount,
+        discountPercent,
+        unitCost: avgUnitCost,
+        unitProfit: avgUnitPrice - avgUnitCost,
+        marginPercent:
+          s.revenue > 0 ? ((s.profit / s.revenue) * 100).toFixed(1) : '0.0',
+      };
+    })
     .sort((a, b) => b.revenue - a.revenue);
 
   const dailyReport = Object.values(dailyMap)

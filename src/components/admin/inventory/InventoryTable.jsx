@@ -25,20 +25,20 @@ export default function InventoryTable({
   savingId,
 }) {
   return (
-    <div className="bg-[#0F131C] border border-[#D4AF37]/35 rounded-2xl overflow-hidden shadow-2xl font-sans">
-      <div className="overflow-x-auto">
+    <div className="w-full bg-[#0F131C] border border-[#D4AF37]/30 rounded-xl overflow-hidden font-sans">
+      <div className="w-full overflow-x-auto">
         <table className="w-full text-left text-xs font-sans">
           <thead>
-            <tr className="border-b border-[#D4AF37]/25 text-[#D4AF37] uppercase font-bold bg-[#0A0D14]">
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 min-w-[180px] sm:min-w-[220px]">Saree Product</th>
-              <th className="py-3.5 sm:py-4 px-2.5 sm:px-3 min-w-[110px] sm:min-w-[130px]">Cost Price</th>
-              <th className="py-3.5 sm:py-4 px-2.5 sm:px-3 min-w-[100px] sm:min-w-[120px]">Selling Price</th>
-              <th className="py-3.5 sm:py-4 px-2.5 sm:px-3 min-w-[100px] sm:min-w-[110px]">Discount</th>
-              <th className="py-3.5 sm:py-4 px-2.5 sm:px-3 min-w-[100px] sm:min-w-[120px]">Unit Profit</th>
-              <th className="py-3.5 sm:py-4 px-2.5 sm:px-3 min-w-[120px] sm:min-w-[140px]">Line Valuation</th>
-              <th className="py-3.5 sm:py-4 px-2.5 sm:px-3 min-w-[110px] sm:min-w-[130px]">Stock Status</th>
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 min-w-[140px] sm:min-w-[160px]">Stock Count</th>
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 text-right min-w-[90px] sm:min-w-[100px]">Actions</th>
+            <tr className="border-b border-[#D4AF37]/25 text-[#D4AF37] uppercase font-semibold bg-[#0A0D14]">
+              <th className="py-3 px-3 xl:px-4 w-[24%]">Saree Product</th>
+              <th className="py-3 px-2 xl:px-3">Cost Price</th>
+              <th className="py-3 px-2 xl:px-3">Selling</th>
+              <th className="py-3 px-2 xl:px-3">Discount</th>
+              <th className="py-3 px-2 xl:px-3">Unit Profit</th>
+              <th className="py-3 px-2 xl:px-3">Line Valuation</th>
+              <th className="py-3 px-2 xl:px-3 text-center">Status</th>
+              <th className="py-3 px-2 xl:px-3 text-center">Stock Count</th>
+              <th className="py-3 px-3 xl:px-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#D4AF37]/15">
@@ -70,25 +70,25 @@ export default function InventoryTable({
                     }`}
                   >
                     {/* 1. Saree Product Info */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-11 aspect-[3/4] rounded-lg overflow-hidden bg-[#0A0D14] border border-[#D4AF37]/30 shrink-0 shadow">
+                    <td className="py-3 px-3 xl:px-4">
+                      <div className="flex items-center gap-2.5 min-w-[175px]">
+                        <div className="w-10 aspect-[3/4] rounded-lg overflow-hidden bg-[#0A0D14] border border-[#D4AF37]/30 shrink-0">
                           <img
                             src={getProductImage(p)}
                             alt={p.name}
                             className="w-full h-full object-cover"
                           />
                         </div>
-                        <div className="min-w-0 max-w-[180px]">
-                          <p className="font-bold text-[#FFFFFF] truncate text-xs">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="font-semibold text-[#FFFFFF] truncate text-xs" title={p.name}>
                             {p.name}
                           </p>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider bg-[#161B26] text-[#D4AF37] border border-[#D4AF37]/30">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase bg-[#161B26] text-[#D4AF37] border border-[#D4AF37]/25 whitespace-nowrap">
                               {p.category || 'Pure Silk'}
                             </span>
-                            <span className="text-[9px] text-[#A1A1AA] font-mono">
-                              ID:{p.id?.slice(0, 6)}
+                            <span className="text-[10px] text-[#A1A1AA] font-mono whitespace-nowrap">
+                              #{p.id?.slice(0, 6)}
                             </span>
                           </div>
                         </div>
@@ -96,9 +96,9 @@ export default function InventoryTable({
                     </td>
 
                     {/* 2. Cost Price (Inline Editable) */}
-                    <td className="py-3.5 px-3">
+                    <td className="py-3 px-2 xl:px-3 whitespace-nowrap">
                       <div className="space-y-1">
-                        <div className="flex items-center border border-[#D4AF37]/40 rounded-lg overflow-hidden bg-[#0A0D14] max-w-[110px]">
+                        <div className="flex items-center border border-[#D4AF37]/35 rounded-lg overflow-hidden bg-[#0A0D14] w-[88px]">
                           <span className="px-1.5 text-xs text-[#D4AF37] font-bold bg-[#161B26] select-none">
                             ₹
                           </span>
@@ -118,14 +118,14 @@ export default function InventoryTable({
                         </div>
                         {isCostModified && (
                           <span className="text-[9px] text-amber-400 font-semibold block">
-                            Original: ₹{currentCost.toLocaleString('en-IN')}
+                            Was: ₹{currentCost.toLocaleString('en-IN')}
                           </span>
                         )}
                       </div>
                     </td>
 
                     {/* 3. Selling Price */}
-                    <td className="py-3.5 px-3">
+                    <td className="py-3 px-2 xl:px-3 whitespace-nowrap">
                       <div>
                         <span className="font-bold text-[#FFFFFF] text-xs block">
                           ₹{fin.sellingPrice.toLocaleString('en-IN')}
@@ -139,7 +139,7 @@ export default function InventoryTable({
                     </td>
 
                     {/* 4. Unit Discount */}
-                    <td className="py-3.5 px-3">
+                    <td className="py-3 px-2 xl:px-3 whitespace-nowrap">
                       {fin.unitDiscount > 0 ? (
                         <div>
                           <span className="font-bold text-purple-300 text-xs block">
@@ -157,7 +157,7 @@ export default function InventoryTable({
                     </td>
 
                     {/* 5. Unit Profit & Margin */}
-                    <td className="py-3.5 px-3">
+                    <td className="py-3 px-2 xl:px-3 whitespace-nowrap">
                       <div>
                         <span
                           className={`font-bold text-xs block ${
@@ -175,14 +175,14 @@ export default function InventoryTable({
                               : 'bg-red-950/80 text-red-300 border-red-500/50'
                           }`}
                         >
-                          +{fin.marginPercent}%
+                          {parseFloat(fin.marginPercent) > 0 ? `+${fin.marginPercent}%` : `${fin.marginPercent}%`}
                         </span>
                       </div>
                     </td>
 
                     {/* 6. Line Valuation */}
-                    <td className="py-3.5 px-3">
-                      <div className="space-y-0.5">
+                    <td className="py-3 px-2 xl:px-3 whitespace-nowrap">
+                      <div className="space-y-0.5 min-w-[116px]">
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="text-[#A1A1AA]">Retail:</span>
                           <span className="font-bold text-[#FFFFFF]">
@@ -207,7 +207,7 @@ export default function InventoryTable({
                     </td>
 
                     {/* 7. Stock Status */}
-                    <td className="py-3.5 px-3">
+                    <td className="py-3 px-2 xl:px-3 text-center whitespace-nowrap">
                       {fin.stock <= 0 ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-red-950/80 text-red-300 border border-red-500/50">
                           <XCircle className="w-3 h-3" />
@@ -227,9 +227,9 @@ export default function InventoryTable({
                     </td>
 
                     {/* 8. Inline Stock Replenishment Controls */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center border border-[#D4AF37]/40 rounded-lg overflow-hidden bg-[#0A0D14]">
+                    <td className="py-3 px-2 xl:px-3 whitespace-nowrap">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <div className="flex items-center border border-[#D4AF37]/35 rounded-lg overflow-hidden bg-[#0A0D14]">
                           <button
                             type="button"
                             onClick={() => handleAdjustDelta(p.id, currentStock, -1)}
@@ -245,7 +245,7 @@ export default function InventoryTable({
                             min="0"
                             value={fin.stock}
                             onChange={(e) => handleStockChange(p.id, e.target.value)}
-                            className="w-12 text-center text-xs font-bold font-mono text-[#FFFFFF] bg-transparent border-x border-[#D4AF37]/40 focus:outline-none"
+                            className="w-10 text-center text-xs font-bold font-mono text-[#FFFFFF] bg-transparent border-x border-[#D4AF37]/30 focus:outline-none"
                             title="Available stock units"
                           />
 
@@ -265,7 +265,7 @@ export default function InventoryTable({
                             type="button"
                             onClick={() => handleSaveProduct(p)}
                             disabled={savingId === p.id}
-                            className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-[#D4AF37] to-[#B8860B] text-[#090B10] font-bold text-[11px] uppercase tracking-wider flex items-center gap-1 shadow-md hover:brightness-110 cursor-pointer disabled:opacity-50"
+                            className="px-2 py-1.5 rounded-lg bg-[#D4AF37] text-[#090B10] font-bold text-[11px] flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             title="Save stock and cost changes"
                           >
                             <Save className="w-3 h-3" />
@@ -276,7 +276,7 @@ export default function InventoryTable({
                     </td>
 
                     {/* 9. Actions */}
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-3 px-3 xl:px-4 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         {isModified && (
                           <button

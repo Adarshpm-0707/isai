@@ -39,12 +39,11 @@ export const FAQ_DATA = [
   },
   {
     id: 4,
-    question: 'How long does delivery take? Do you offer express shipping?',
+    question: 'How long does delivery take? What are the delivery charges?',
     category: 'Shipping & Delivery',
     answer: (
       <>
-        Orders are generally delivered within{' '}
-        <strong className="text-[#DFC18A] font-medium">4 to 5 working days after dispatch</strong>, depending on your location and courier service. Express shipping may be available on request, subject to availability and additional charges. Please contact us before placing your order to check.
+        Delivery timelines are <strong className="text-[#DFC18A] font-medium">PIN-code based</strong> and calculated live from our Kannur studio via Shiprocket. Enter your 6-digit PIN code on any product page or at checkout to view exact estimated delivery days. Shipping is <strong className="text-[#DFC18A] font-medium">FREE inside Kerala</strong>; for addresses outside Kerala, delivery charges are calculated based on your destination PIN code and displayed at checkout.
       </>
     ),
   },

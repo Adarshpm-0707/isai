@@ -1,13 +1,18 @@
 import { verifyRazorpayPayment } from '../server/razorpay.js';
+import {
+  applyCorsHeaders,
+  applySecurityHeaders,
+  checkRateLimit,
+  getClientIp,
+} from '../server/security.js';
 
 /**
  * Vercel Serverless API handler: POST /api/verify-payment
- * Verifies Razorpay HMAC-SHA256 payment signature before marking orders paid.
+ * Verifies Razorpay HMAC-SHA256 payment signature with security headers & rate limiting.
  */
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applyCorsHeaders(req, res, process.cwd());
+  applySecurityHeaders(res, process.cwd());
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -15,6 +20,12 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  const ip = getClientIp(req, process.cwd());
+  const rl = checkRateLimit(`verify_pay:${ip}`, { maxRequests: 30, windowMs: 60_000 });
+  if (!rl.allowed) {
+    return res.status(429).json({ success: false, verified: false, error: 'Too many requests.' });
   }
 
   let body = {};
@@ -27,8 +38,7 @@ export default async function handler(req, res) {
   try {
     const { statusCode, body: resultBody } = verifyRazorpayPayment(body, process.cwd());
     return res.status(statusCode).json(resultBody);
-  } catch (err) {
-    console.error('[API verify-payment] Error:', err?.message || err);
-    return res.status(500).json({ success: false, verified: false, error: err?.message || 'Internal server error' });
+  } catch {
+    return res.status(500).json({ success: false, verified: false, error: 'Internal server error' });
   }
 }

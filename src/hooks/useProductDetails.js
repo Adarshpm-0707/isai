@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import useCart from './useCart';
 import useWishlist from './useWishlist';
@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabaseClient';
 import { productService } from '../services/productService';
 import { getProductImageList } from '../utils/productHelpers';
 import { getColorVariants } from '../utils/colorHelpers';
+import { savePostLoginRedirect, savePendingBuyNow } from '../utils/authRedirect';
 
 const SIZES = ['Standard (5.5m + 0.8m Blouse)', 'Custom Stitched Blouse'];
 
@@ -16,7 +17,8 @@ export function useProductDetails() {
 
   const { addToCart } = useCart();
   const wishlist = useWishlist();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const activeProductIdRef = useRef(null);
 
   const [product, setProduct] = useState(() => {
     try {
@@ -115,21 +117,61 @@ export function useProductDetails() {
 
   const fetchReviews = useCallback(async (productId) => {
     if (!productId) return;
+    activeProductIdRef.current = productId;
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 1500);
+      const timer = setTimeout(() => controller.abort(), 5000);
       const { data, error } = await supabase
         .from('reviews')
-        .select('*, profiles(name, avatar_url)')
+        .select('id, product_id, user_id, rating, comment, created_at')
         .eq('product_id', productId)
         .order('created_at', { ascending: false })
         .abortSignal(controller.signal);
       clearTimeout(timer);
-      if (!error && Array.isArray(data)) setReviews(data);
+
+      if (error || !Array.isArray(data)) {
+        if (error) console.warn('Product reviews fetch notice:', error.message);
+        return;
+      }
+
+      // Guard against stale responses when switching between products
+      if (activeProductIdRef.current !== productId) return;
+
+      // Best-effort profile lookup for reviewer display names (non-fatal under RLS)
+      const userIds = Array.from(new Set(data.map((r) => r.user_id).filter(Boolean)));
+      let profileMap = new Map();
+      if (userIds.length > 0) {
+        try {
+          const { data: profs } = await supabase
+            .from('profiles')
+            .select('id, name, avatar_url')
+            .in('id', userIds);
+          if (Array.isArray(profs)) {
+            profileMap = new Map(profs.map((p) => [String(p.id), p]));
+          }
+        } catch {
+          // Profile lookup is optional; reviews still render cleanly
+        }
+      }
+
+      if (activeProductIdRef.current !== productId) return;
+
+      const enriched = data.map((r) => {
+        const matched = profileMap.get(String(r.user_id));
+        const fallbackSelf =
+          user && String(r.user_id) === String(user.id)
+            ? { name: profile?.name || user.email?.split('@')[0] || 'You' }
+            : null;
+        return {
+          ...r,
+          profiles: matched || fallbackSelf || null,
+        };
+      });
+      setReviews(enriched);
     } catch {
       // Reviews are non-critical
     }
-  }, []);
+  }, [user, profile]);
 
   useEffect(() => {
     if (product?.id) fetchReviews(product.id);
@@ -150,7 +192,15 @@ export function useProductDetails() {
     if (!product) return;
     try {
       await addToCart(product, qty, selectedSize);
-      navigate('/cart');
+      if (user) {
+        navigate('/checkout');
+      } else {
+        savePendingBuyNow({ product, quantity: qty, size: selectedSize });
+        savePostLoginRedirect('/checkout');
+        navigate('/login', {
+          state: { from: { pathname: '/checkout' }, reason: 'buy_now' },
+        });
+      }
     } catch (err) {
       alert(err?.message || 'Could not proceed. Please try again.');
     }
@@ -168,15 +218,28 @@ export function useProductDetails() {
     }
     setSubmittingReview(true);
     try {
-      const { error } = await supabase.from('reviews').insert([
-        {
-          product_id: product.id,
-          user_id: user.id,
-          rating: userRating,
-          comment: userComment.trim(),
-        },
-      ]);
+      const { data: inserted, error } = await supabase
+        .from('reviews')
+        .insert([
+          {
+            product_id: product.id,
+            user_id: user.id,
+            rating: userRating,
+            comment: userComment.trim(),
+          },
+        ])
+        .select('id, product_id, user_id, rating, comment, created_at')
+        .single();
       if (error) throw error;
+
+      // Immediately show the review under THIS product only
+      if (inserted) {
+        const selfName = profile?.name || user.email?.split('@')[0] || 'Customer';
+        setReviews((prev) => [
+          { ...inserted, profiles: { name: selfName } },
+          ...prev.filter((r) => r.id !== inserted.id),
+        ]);
+      }
       setUserComment('');
       fetchReviews(product.id);
     } catch (err) {

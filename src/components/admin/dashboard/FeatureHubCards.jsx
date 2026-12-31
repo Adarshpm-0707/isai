@@ -3,73 +3,56 @@ import { Link } from 'react-router-dom';
 import { Boxes, TrendingUp, ChevronRight } from 'lucide-react';
 
 export default function FeatureHubCards({ stats }) {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-      {/* Card A: Stock Control Hub */}
-      <div className="animate-container-in bg-[#0F131C] border border-[#D4AF37]/35 hover:border-[#D4AF37] p-4 sm:p-6 rounded-2xl shadow-xl flex flex-col justify-between transition-colors">
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <span className="text-[10px] sm:text-[11px] text-[#D4AF37] uppercase font-bold tracking-wider flex items-center gap-2">
-              <Boxes className="w-4 h-4 text-[#D4AF37]" /> Inventory Warehouse
-            </span>
-            <span className="px-3 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#161B26] text-[#D4AF37] border border-[#D4AF37]/40">
-              {stats.totalStockUnits} Units In Stock
-            </span>
-          </div>
-          <h2 className="font-sans text-base sm:text-lg font-bold text-[#FFFFFF]">
-            Saree Catalog Stock &amp; Variant Replenishment
-          </h2>
-          <p className="text-xs text-[#D1D5DB] leading-relaxed">
-            Review low stock alerts, adjust variant quantities in one click, update procurement cost prices, and export stock sheets.
-          </p>
-        </div>
-        <div className="mt-5 pt-3 border-t border-[#D4AF37]/20 flex items-center justify-between flex-wrap gap-2">
-          <span className="text-xs text-amber-300 font-medium">
-            {stats.lowStockCount + stats.outOfStockCount} items need attention
-          </span>
-          <Link
-            to="/admin/inventory"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D4AF37] hover:text-[#FFFFFF] uppercase tracking-wider"
-          >
-            <span>Open Inventory</span>
-            <ChevronRight className="w-4 h-4" />
-          </Link>
-        </div>
-      </div>
+  const needsAttention = stats.lowStockCount + stats.outOfStockCount;
+  const formattedProfit =
+    stats.estimatedProfit < 0
+      ? `-₹${Math.abs(stats.estimatedProfit).toLocaleString('en-IN')}`
+      : `₹${stats.estimatedProfit.toLocaleString('en-IN')}`;
 
-      {/* Card B: P&L Financial Hub */}
-      <div className="animate-container-in bg-[#0F131C] border border-[#D4AF37]/35 hover:border-[#D4AF37] p-4 sm:p-6 rounded-2xl shadow-xl flex flex-col justify-between transition-colors">
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <span className="text-[10px] sm:text-[11px] text-[#D4AF37] uppercase font-bold tracking-wider flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#D4AF37]" /> Financial Statements
-            </span>
-            <span className="px-3 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#161B26] text-[#D4AF37] border border-[#D4AF37]/40">
-              Healthy Cash Flow
-            </span>
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Inventory Shortcut */}
+      <Link
+        to="/admin/inventory"
+        className="bg-[#0F131C] border border-[#D4AF37]/30 p-4 sm:p-5 rounded-xl flex items-center justify-between gap-4 transition-colors group"
+      >
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="p-2.5 rounded-lg bg-[#161B26] text-[#D4AF37] shrink-0">
+            <Boxes className="w-5 h-5" />
           </div>
-          <h2 className="font-sans text-base sm:text-lg font-bold text-[#FFFFFF]">
-            Profit &amp; Loss Accounts &amp; Ledger
-          </h2>
-          <p className="text-xs text-[#D1D5DB] leading-relaxed">
-            Analyze product-rate profit, unit quantities, cost deductions, and daily selling reports with shipping charges excluded.
-          </p>
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="font-sans text-sm sm:text-base font-bold text-[#FFFFFF]">
+              Inventory &amp; Stock
+            </h2>
+            <p className="text-xs text-[#A1A1AA]">
+              {stats.totalStockUnits} pieces available
+              {needsAttention > 0 ? ` · ${needsAttention} low or out of stock` : ''}
+            </p>
+          </div>
         </div>
-        <div className="mt-5 pt-3 border-t border-[#D4AF37]/20 flex items-center justify-between flex-wrap gap-2">
-          <span className="text-xs text-[#D4AF37] font-medium">
-            Net Profit (Excl. Shipping): {stats.estimatedProfit < 0
-              ? `-₹${Math.abs(stats.estimatedProfit).toLocaleString('en-IN')}`
-              : `₹${stats.estimatedProfit.toLocaleString('en-IN')}`}
-          </span>
-          <Link
-            to="/admin/profit-loss"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D4AF37] hover:text-[#FFFFFF] uppercase tracking-wider"
-          >
-            <span>View Full Statements</span>
-            <ChevronRight className="w-4 h-4" />
-          </Link>
+        <ChevronRight className="w-4 h-4 text-[#A1A1AA] group-hover:text-[#D4AF37] shrink-0" />
+      </Link>
+
+      {/* Profit & Loss Shortcut */}
+      <Link
+        to="/admin/profit-loss"
+        className="bg-[#0F131C] border border-[#D4AF37]/30 p-4 sm:p-5 rounded-xl flex items-center justify-between gap-4 transition-colors group"
+      >
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="p-2.5 rounded-lg bg-[#161B26] text-[#D4AF37] shrink-0">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="font-sans text-sm sm:text-base font-bold text-[#FFFFFF]">
+              Profit &amp; Loss Report
+            </h2>
+            <p className="text-xs text-[#A1A1AA] tabular-nums">
+              Net profit: {formattedProfit} (excl. shipping)
+            </p>
+          </div>
         </div>
-      </div>
+        <ChevronRight className="w-4 h-4 text-[#A1A1AA] group-hover:text-[#D4AF37] shrink-0" />
+      </Link>
     </div>
   );
 }

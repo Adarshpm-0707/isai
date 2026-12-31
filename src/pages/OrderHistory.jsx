@@ -5,13 +5,12 @@ import { orderService } from '../services/orderService';
 import { printOrderInvoice } from '../utils/orderReportUtils';
 import { FloralOrnament } from '../components/reusable/FloralOrnament';
 import OrderHistoryCard from '../components/orders/OrderHistoryCard';
-import { Search, RefreshCw, PackageCheck } from 'lucide-react';
+import { Search, RefreshCw } from 'lucide-react';
 
 export default function OrderHistory() {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [cancellingId, setCancellingId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilterQuery, setActiveFilterQuery] = useState('');
@@ -46,9 +45,18 @@ export default function OrderHistory() {
 
     window.addEventListener('isai:orders_updated', handleOrdersUpdated);
     window.addEventListener('storage', handleStorageChange);
+
+    // Keep customer order statuses automatically synced every 60s while tab is visible
+    const pollTimer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchOrders();
+      }
+    }, 60000);
+
     return () => {
       window.removeEventListener('isai:orders_updated', handleOrdersUpdated);
       window.removeEventListener('storage', handleStorageChange);
+      clearInterval(pollTimer);
     };
   }, [fetchOrders]);
 
@@ -62,20 +70,6 @@ export default function OrderHistory() {
     setSearchQuery('');
     setActiveFilterQuery('');
     fetchOrders('');
-  };
-
-  const handleCancel = async (orderId) => {
-    if (!window.confirm('Are you sure you want to cancel this order?')) return;
-    setCancellingId(orderId);
-    try {
-      await orderService.cancelOrder(orderId);
-      alert('Order cancelled successfully.');
-      await fetchOrders();
-    } catch (err) {
-      alert(err.message || 'Failed to cancel order');
-    } finally {
-      setCancellingId(null);
-    }
   };
 
   const handleCopyId = (id) => {
@@ -115,7 +109,7 @@ export default function OrderHistory() {
             <Search className="w-4 h-4 text-[#DFC18A] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Track by Order ID (e.g. ORD-...), Email, or Phone..."
+              placeholder="Track by Order ID, AWB Code, Email, or Phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 rounded-full bg-[#1A0E0A] border border-[#3A2219] text-xs text-[#FDF8F4] placeholder-[#8E7B6F] focus:outline-none focus:border-[#DFC18A] transition-all"
@@ -178,8 +172,6 @@ export default function OrderHistory() {
               idx={idx}
               copiedId={copiedId}
               handleCopyId={handleCopyId}
-              cancellingId={cancellingId}
-              handleCancel={handleCancel}
               handlePrintInvoice={handlePrintInvoice}
             />
           ))

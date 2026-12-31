@@ -5,6 +5,7 @@
 import isaiLogo from '../assets/isai_tarango_circle_transparent.png';
 import { getItemDetails, getOrderProductTotal } from './orderHelpers';
 import { csvCell, downloadCsvFile } from './exportHelpers';
+import { escapeHtml } from './orderEmailTemplates';
 
 export function exportOrdersToCSV(filteredOrders = [], activeTab = 'all') {
   if (!filteredOrders || filteredOrders.length === 0) {
@@ -71,17 +72,18 @@ export function printOrdersPdfReport(filteredOrders = [], activeTab = 'all') {
     return;
   }
 
+  const safeTab = escapeHtml(String(activeTab || 'all').toUpperCase());
   const rowsHTML = filteredOrders
     .map(
       (o, idx) => `
       <tr style="border-bottom: 1px solid #E2E8F0;">
         <td style="padding: 10px; font-size: 11px; color: #4A5568; text-align: center;">${idx + 1}</td>
-        <td style="padding: 10px; font-weight: 700; color: #1A202C;">${o.id || o.order_id}</td>
-        <td style="padding: 10px; color: #1A202C;">${o.shipping_address?.name || o.profiles?.name || 'Customer'}</td>
-        <td style="padding: 10px; color: #4A5568;">${new Date(o.created_at || Date.now()).toLocaleDateString('en-IN')}</td>
+        <td style="padding: 10px; font-weight: 700; color: #1A202C;">${escapeHtml(o.id || o.order_id)}</td>
+        <td style="padding: 10px; color: #1A202C;">${escapeHtml(o.shipping_address?.name || o.profiles?.name || 'Customer')}</td>
+        <td style="padding: 10px; color: #4A5568;">${escapeHtml(new Date(o.created_at || Date.now()).toLocaleDateString('en-IN'))}</td>
         <td style="padding: 10px; font-weight: 700; color: #1A202C;">₹${getOrderProductTotal(o).toLocaleString('en-IN')}</td>
-        <td style="padding: 10px; text-transform: uppercase; font-size: 10px; font-weight: 700; color: #4A5568;">${o.payment_method || 'Online Payment'}</td>
-        <td style="padding: 10px;"><span style="background: #FEF3C7; color: #92400E; padding: 4px 8px; border-radius: 9999px; font-size: 10px; font-weight: 700; text-transform: uppercase;">${o.status || 'pending'}</span></td>
+        <td style="padding: 10px; text-transform: uppercase; font-size: 10px; font-weight: 700; color: #4A5568;">${escapeHtml(o.payment_method || 'Online Payment')}</td>
+        <td style="padding: 10px;"><span style="background: #FEF3C7; color: #92400E; padding: 4px 8px; border-radius: 9999px; font-size: 10px; font-weight: 700; text-transform: uppercase;">${escapeHtml(o.status || 'pending')}</span></td>
       </tr>
     `
     )
@@ -91,7 +93,7 @@ export function printOrdersPdfReport(filteredOrders = [], activeTab = 'all') {
     <!DOCTYPE html>
     <html>
       <head>
-        <title>Isai Orders PDF Summary - ${activeTab.toUpperCase()}</title>
+        <title>Isai Orders PDF Summary - ${safeTab}</title>
         <style>
           @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
           body { font-family: 'Plus Jakarta Sans', sans-serif; padding: 30px; color: #1A202C; }
@@ -105,7 +107,7 @@ export function printOrdersPdfReport(filteredOrders = [], activeTab = 'all') {
         <div class="header">
           <div>
             <div class="title">ISAI TARANG HERITAGE</div>
-            <div style="font-size: 12px; color: #B8860B; font-weight: 700; text-transform: uppercase;">Orders & Fulfillments Audit Report (${activeTab.toUpperCase()})</div>
+            <div style="font-size: 12px; color: #B8860B; font-weight: 700; text-transform: uppercase;">Orders & Fulfillments Audit Report (${safeTab})</div>
           </div>
           <div style="text-align: right; font-size: 11px; color: #718096;">
             Generated: ${new Date().toLocaleString('en-IN')}<br/>
@@ -169,6 +171,7 @@ export function printOrderInvoice(order) {
     }, 0) || total)
   );
   const discount = Number(order.discount || order.discount_amount || 0);
+  const shippingFee = Math.max(0, Number(order.shipping_fee ?? order.shippingFee ?? 0));
   const couponCode = order.coupon_code || order.coupon?.code || '';
 
   const itemsRowsHTML = (
@@ -189,7 +192,7 @@ export function printOrderInvoice(order) {
       <tr style="border-bottom: 1px solid #E2E8F0;">
         <td style="padding: 12px; text-align: center; color: #4A5568;">${idx + 1}</td>
         <td style="padding: 12px; color: #1A202C; font-weight: 600;">
-          ${item.name}
+          ${escapeHtml(item.name)}
         </td>
         <td style="padding: 12px; text-align: center; color: #4A5568;">${qty}</td>
         <td style="padding: 12px; text-align: right; color: #4A5568;">
@@ -210,8 +213,8 @@ export function printOrderInvoice(order) {
     <!DOCTYPE html>
     <html>
       <head>
-        <title>Invoice - ${order.id || order.order_id}</title>
-        <base href="${typeof window !== 'undefined' ? window.location.origin : ''}/">
+        <title>Invoice - ${escapeHtml(order.id || order.order_id)}</title>
+        <base href="${escapeHtml(typeof window !== 'undefined' ? window.location.origin : '')}/">
         <style>
           @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
           body { font-family: 'Plus Jakarta Sans', sans-serif; color: #1A202C; background-color: #FFFFFF; margin: 0; padding: 40px; }
@@ -253,8 +256,8 @@ export function printOrderInvoice(order) {
             </div>
             <div class="inv-badge">
               <div class="inv-title">TAX INVOICE</div>
-              <div style="font-size: 12px; font-weight: 600; color: #4A5568; margin-top: 4px;"># ${order.id || order.order_id}</div>
-              <div style="font-size: 11px; color: #718096; margin-top: 2px;">Date: ${new Date(order.created_at || Date.now()).toLocaleDateString('en-IN')}</div>
+              <div style="font-size: 12px; font-weight: 600; color: #4A5568; margin-top: 4px;"># ${escapeHtml(order.id || order.order_id)}</div>
+              <div style="font-size: 11px; color: #718096; margin-top: 2px;">Date: ${escapeHtml(new Date(order.created_at || Date.now()).toLocaleDateString('en-IN'))}</div>
             </div>
           </div>
 
@@ -263,12 +266,12 @@ export function printOrderInvoice(order) {
               <td class="meta-col" style="padding-right: 10px;">
                 <div class="meta-box">
                   <div class="meta-label">Billed & Shipped To</div>
-                  <div style="font-weight: 700; font-size: 14px; color: #1A202C;">${cust.name || 'Valued Customer'}</div>
+                  <div style="font-weight: 700; font-size: 14px; color: #1A202C;">${escapeHtml(cust.name || 'Valued Customer')}</div>
                   <div style="font-size: 12px; color: #4A5568; margin-top: 4px;">
-                    ${cust.addressLine1 || cust.street || ''} ${cust.addressLine2 || ''}<br/>
-                    ${cust.city || ''}, ${cust.state || ''}, ${cust.pincode || ''}<br/>
-                    Phone: ${cust.phone || 'N/A'}<br/>
-                    Email: ${cust.email || 'N/A'}
+                    ${escapeHtml(cust.addressLine1 || cust.street || '')} ${escapeHtml(cust.addressLine2 || '')}<br/>
+                    ${escapeHtml(cust.city || '')}, ${escapeHtml(cust.state || '')}, ${escapeHtml(cust.pincode || '')}<br/>
+                    Phone: ${escapeHtml(cust.phone || 'N/A')}<br/>
+                    Email: ${escapeHtml(cust.email || 'N/A')}
                   </div>
                 </div>
               </td>
@@ -277,7 +280,7 @@ export function printOrderInvoice(order) {
                   <div class="meta-label">Payment Information</div>
                   <div style="font-size: 13px; font-weight: 700; color: #0C2317;">Online Payment (Prepaid)</div>
                   <div style="font-size: 12px; color: #4A5568; margin-top: 4px;">
-                    Fulfillment Status: <strong style="color: #2F855A;">${(order.status || 'pending').toUpperCase()}</strong><br/>
+                    Fulfillment Status: <strong style="color: #2F855A;">${escapeHtml((order.status || 'pending').toUpperCase())}</strong><br/>
                     Invoice Currency: <strong>INR (₹)</strong>
                   </div>
                 </div>
@@ -308,10 +311,14 @@ export function printOrderInvoice(order) {
               </div>
               ${discount > 0 ? `
               <div class="totals-row" style="color: #2F855A; font-weight: 600;">
-                <span>Coupon Discount${couponCode ? ` (${couponCode})` : ''}:</span>
+                <span>Coupon Discount${couponCode ? ` (${escapeHtml(couponCode)})` : ''}:</span>
                 <span>- ₹${discount.toLocaleString('en-IN')}</span>
               </div>
               ` : ''}
+              <div class="totals-row">
+                <span>Delivery Charge:</span>
+                <span style="font-weight: 600; color: ${shippingFee > 0 ? '#1A202C' : '#2F855A'};">${shippingFee > 0 ? `₹${shippingFee.toLocaleString('en-IN')}` : 'FREE'}</span>
+              </div>
               <div class="totals-row grand">
                 <span>Total Amount Paid:</span>
                 <span>₹${total.toLocaleString('en-IN')}</span>

@@ -2,6 +2,7 @@ import React, { createContext, useState, useEffect, useContext } from 'react';
 import { AuthContext } from './AuthContext';
 import { cartService } from '../services/cartService';
 import { couponService } from '../services/couponService';
+import { consumePendingBuyNow } from '../utils/authRedirect';
 
 export const CartContext = createContext();
 
@@ -29,21 +30,65 @@ export default function CartProvider({ children }) {
 
   // Synchronous immediate initialization (0 ms wait on page load or refresh!)
   const [cartItems, setCartItems] = useState(() => getLocalCart());
-  const [loading, setLoading] = useState(false);
+  const [loading] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
 
-  // Sync with cloud cart when logged in
+  // Sync with cloud cart when logged in — never drop local or pending Buy Now items
   useEffect(() => {
     if (!user) return;
 
     let isMounted = true;
+    const mergeByProductId = (baseList, incomingList) => {
+      const map = new Map();
+      for (const it of [...baseList, ...incomingList]) {
+        if (!it) continue;
+        const pid = String(it.product_id || it.product?.id || it.id || '').trim();
+        if (!pid) continue;
+        const prev = map.get(pid);
+        if (!prev) {
+          map.set(pid, it);
+        } else {
+          // Prefer whichever entry has richer product metadata and keep latest qty/size
+          map.set(pid, {
+            ...prev,
+            ...it,
+            product: it.product?.name ? it.product : prev.product,
+            quantity: Math.max(Number(prev.quantity || 1), Number(it.quantity || 1)),
+            size: it.size || prev.size || null,
+          });
+        }
+      }
+      return Array.from(map.values());
+    };
+
     const syncCart = async () => {
       try {
+        // 1. Always restore any pending Buy Now saree immediately so /checkout shows it
+        let localItems = getLocalCart();
+        const pendingBuyNow = consumePendingBuyNow();
+        if (pendingBuyNow?.product?.id) {
+          const buyNowEntry = {
+            id: `item_buynow_${pendingBuyNow.product.id}`,
+            product_id: pendingBuyNow.product.id,
+            quantity: pendingBuyNow.quantity || 1,
+            size: pendingBuyNow.size || null,
+            product: pendingBuyNow.product,
+          };
+          // Put the clicked Buy Now product first in checkout
+          localItems = [
+            buyNowEntry,
+            ...localItems.filter(
+              (i) => String(i.product_id || i.product?.id || i.id) !== String(buyNowEntry.product_id)
+            ),
+          ];
+          saveLocalCart(localItems);
+          if (isMounted) setCartItems(localItems);
+        }
+
+        // 2. Fetch cloud cart and merge safely (never overwrite local items with empty/incomplete remote data)
         const remoteCart = await cartService.getCart(user.id);
         if (remoteCart && Array.isArray(remoteCart) && isMounted) {
-          const localItems = getLocalCart();
           if (localItems.length > 0) {
-            // Merge local items with remote
             for (const loc of localItems) {
               await cartService.addToCart({
                 userId: user.id,
@@ -53,9 +98,13 @@ export default function CartProvider({ children }) {
               });
             }
             const updated = await cartService.getCart(user.id);
-            if (updated && isMounted) {
-              setCartItems(updated);
-              saveLocalCart(updated);
+            const merged = mergeByProductId(
+              localItems,
+              Array.isArray(updated) && updated.length > 0 ? updated : remoteCart
+            );
+            if (isMounted) {
+              setCartItems(merged);
+              saveLocalCart(merged);
             }
           } else {
             setCartItems(remoteCart);

@@ -19,7 +19,7 @@ ALTER TABLE IF EXISTS public.orders ADD COLUMN IF NOT EXISTS coupon_code text;
 ALTER TABLE IF EXISTS public.orders ADD COLUMN IF NOT EXISTS cod_fee numeric DEFAULT 0;
 ALTER TABLE IF EXISTS public.orders ADD COLUMN IF NOT EXISTS total numeric;
 ALTER TABLE IF EXISTS public.orders ADD COLUMN IF NOT EXISTS total_amount numeric;
-ALTER TABLE IF EXISTS public.orders ADD COLUMN IF NOT EXISTS payment_method text DEFAULT 'cod';
+ALTER TABLE IF EXISTS public.orders ADD COLUMN IF NOT EXISTS payment_method text DEFAULT 'prepaid';
 ALTER TABLE IF EXISTS public.orders ADD COLUMN IF NOT EXISTS status text DEFAULT 'pending';
 ALTER TABLE IF EXISTS public.orders ADD COLUMN IF NOT EXISTS shipping_address jsonb;
 ALTER TABLE IF EXISTS public.orders ADD COLUMN IF NOT EXISTS razorpay_order_id text;
@@ -74,7 +74,30 @@ AS $$
   );
 $$;
 
-GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.prevent_profile_privilege_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF current_user NOT IN ('postgres', 'supabase_admin')
+     AND coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role'
+     AND NOT public.is_admin() THEN
+    NEW.role := OLD.role;
+    NEW.is_active := OLD.is_active;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_prevent_profile_privilege_change ON public.profiles;
+CREATE TRIGGER trg_prevent_profile_privilege_change
+  BEFORE UPDATE ON public.profiles
+  FOR EACH ROW EXECUTE PROCEDURE public.prevent_profile_privilege_change();
 
 -- 4. Enable Row Level Security (RLS) on all tables
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;

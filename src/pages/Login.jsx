@@ -3,8 +3,16 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import { AlertCircle, ShieldCheck, Lock, CheckCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
-import BrandLogo, { LotusEmblem } from '../components/reusable/BrandLogo';
+import BrandLogo from '../components/reusable/BrandLogo';
 import { FloralOrnament } from '../components/reusable/FloralOrnament';
+import {
+  isSafeCustomerRedirect,
+  peekPostLoginRedirect,
+  peekPendingBuyNow,
+  savePostLoginRedirect,
+  consumePostLoginRedirect,
+} from '../utils/authRedirect';
+import { getProductImage } from '../utils/productHelpers';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -15,11 +23,17 @@ export default function Login() {
   const [error, setError] = useState(null);
 
   const rawFrom = location.state?.from?.pathname;
-  const from = rawFrom && !rawFrom.startsWith('/admin') ? rawFrom : '/';
+  const savedFrom = peekPostLoginRedirect();
+  const from = isSafeCustomerRedirect(rawFrom)
+    ? rawFrom
+    : savedFrom || '/';
+  const isCheckoutRedirect = from === '/checkout' || location.state?.reason === 'buy_now';
+  const pendingBuyNow = peekPendingBuyNow();
 
   useEffect(() => {
     if (user) {
-      navigate(from, { replace: true });
+      const target = consumePostLoginRedirect() || from;
+      navigate(target, { replace: true });
     }
   }, [user, navigate, from]);
 
@@ -27,6 +41,9 @@ export default function Login() {
     setError(null);
     setGoogleLoading(true);
     try {
+      if (isSafeCustomerRedirect(from) && from !== '/') {
+        savePostLoginRedirect(from);
+      }
       await loginWithGoogle();
     } catch (err) {
       setError(err.message || 'Failed to authenticate with Google account.');
@@ -56,8 +73,36 @@ export default function Login() {
           </div>
 
           <p className="text-xs text-[#C7B5A7] font-light leading-relaxed max-w-xs mx-auto">
-            Sign in with your Google account for quick 1-click checkout, wishlist sync, and order updates.
+            {isCheckoutRedirect
+              ? 'Sign in with your Google account to continue straight to checkout with your selected saree.'
+              : 'Sign in with your Google account for quick 1-click checkout, wishlist sync, and order updates.'}
           </p>
+
+          {pendingBuyNow?.product && (
+            <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#160E0B] border border-[#35221B] text-left">
+              <img
+                src={getProductImage(pendingBuyNow.product)}
+                alt={pendingBuyNow.product.name}
+                className="w-12 h-14 rounded-lg object-cover border border-[#35221B] shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] uppercase tracking-[0.16em] text-[#DFC18A] font-semibold">
+                  Ready for Checkout
+                </p>
+                <p className="text-xs font-medium text-[#FDF8F4] truncate">
+                  {pendingBuyNow.product.name}
+                </p>
+                <p className="text-[11px] text-[#A8968A] tabular-nums">
+                  Qty: {pendingBuyNow.quantity || 1} &bull; ₹
+                  {Number(
+                    pendingBuyNow.product.discount_price > 0
+                      ? pendingBuyNow.product.discount_price
+                      : pendingBuyNow.product.price || 0
+                  ).toLocaleString('en-IN')}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Error */}
           {error && (

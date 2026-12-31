@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import { supabase } from '../lib/supabaseClient';
@@ -19,15 +19,7 @@ export default function CustomerProfile() {
 
   const [recentOrders, setRecentOrders] = useState([]);
 
-  useEffect(() => {
-    if (!user) {
-      navigate('/login');
-      return;
-    }
-    fetchCustomerOrders();
-  }, [user]);
-
-  const fetchCustomerOrders = async () => {
+  const fetchCustomerOrders = useCallback(async () => {
     if (!user?.email && !user?.id) return;
 
     // 1. Immediately read local orders belonging to this customer (0 ms)
@@ -75,7 +67,15 @@ export default function CustomerProfile() {
     } catch (err) {
       console.warn('Notice loading customer orders:', err);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    fetchCustomerOrders();
+  }, [user, fetchCustomerOrders, navigate]);
 
   const handleSignOut = async () => {
     await logout();

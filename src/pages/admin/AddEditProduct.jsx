@@ -3,6 +3,7 @@ import useAddEditProduct from '../../hooks/useAddEditProduct';
 import SectionHeading from '../../components/reusable/SectionHeading';
 import ProductFormCategory from '../../components/admin/products/ProductFormCategory';
 import ProductFormPricing from '../../components/admin/products/ProductFormPricing';
+import ProductFormShipping from '../../components/admin/products/ProductFormShipping';
 import ProductFormImages from '../../components/admin/products/ProductFormImages';
 import ProductFormColor from '../../components/admin/products/ProductFormColor';
 import ProductFormSocialLinks from '../../components/admin/products/ProductFormSocialLinks';
@@ -26,6 +27,19 @@ export default function AddEditProduct() {
     setCost,
     stock,
     setStock,
+    sku,
+    setSku,
+    handleAutoGenerateSku,
+    hsn,
+    setHsn,
+    weight,
+    setWeight,
+    length,
+    setLength,
+    width,
+    setWidth,
+    height,
+    setHeight,
     categoriesList,
     category,
     isCreatingNewCategory,
@@ -120,6 +134,22 @@ export default function AddEditProduct() {
             setDiscountPrice={setDiscountPrice}
             cost={cost}
             setCost={setCost}
+          />
+
+          <ProductFormShipping
+            sku={sku}
+            setSku={setSku}
+            onAutoGenerateSku={handleAutoGenerateSku}
+            hsn={hsn}
+            setHsn={setHsn}
+            weight={weight}
+            setWeight={setWeight}
+            length={length}
+            setLength={setLength}
+            width={width}
+            setWidth={setWidth}
+            height={height}
+            setHeight={setHeight}
           />
 
           {/* Description */}

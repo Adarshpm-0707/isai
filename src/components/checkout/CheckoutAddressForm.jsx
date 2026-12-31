@@ -25,7 +25,7 @@ export default function CheckoutAddressForm({
   checkingEta,
   etaInfo,
 }) {
-  const etaLabel = etaInfo?.etd || etaInfo?.estimated_days || 'Up to 7 Days (Kerala) / Up to 14 Days (Outside)';
+  const etaLabel = etaInfo?.etd || etaInfo?.estimated_days || 'Calculated by PIN code';
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -153,7 +153,7 @@ export default function CheckoutAddressForm({
               Delivery Address
             </h2>
             <p className="text-[11px] text-[#8E7B6F]">
-              Free shipping &bull; Up to 7 days in Kerala &bull; Up to 14 days outside Kerala
+              Free delivery inside Kerala &bull; Outside Kerala charge calculated by PIN code
             </p>
           </div>
         </div>
@@ -222,7 +222,6 @@ export default function CheckoutAddressForm({
               aria-invalid={Boolean(errors.city)}
               aria-describedby={errors.city ? 'checkout-city-error' : undefined}
               className={inputBaseClass(Boolean(errors.city))}
-              placeholder="Kannur"
             />
             <FieldError id="checkout-city-error" message={errors.city} />
           </div>
@@ -246,7 +245,6 @@ export default function CheckoutAddressForm({
               aria-invalid={Boolean(errors.state)}
               aria-describedby={errors.state ? 'checkout-state-error' : undefined}
               className={inputBaseClass(Boolean(errors.state))}
-              placeholder="Kerala"
             />
             <FieldError id="checkout-state-error" message={errors.state} />
           </div>
@@ -272,7 +270,6 @@ export default function CheckoutAddressForm({
               aria-invalid={Boolean(errors.pincode)}
               aria-describedby={errors.pincode ? 'checkout-pincode-error' : undefined}
               className={`${inputBaseClass(Boolean(errors.pincode))} tabular-nums tracking-wider`}
-              placeholder="670004"
             />
             <FieldError id="checkout-pincode-error" message={errors.pincode} />
           </div>
@@ -284,17 +281,50 @@ export default function CheckoutAddressForm({
             Checking pincode serviceability...
           </p>
         )}
-        {etaInfo && !checkingEta && (
-          <div
-            aria-live="polite"
-            className="bg-emerald-950/40 border border-emerald-500/35 px-3.5 py-2.5 rounded-xl flex items-center gap-2.5 text-xs text-emerald-200"
-          >
-            <Truck className="w-4 h-4 text-[#DFC18A] shrink-0" />
-            <span>
-              Delivery available via <strong className="text-[#FDF8F4]">{etaInfo.courier_name}</strong> &bull; Estimated arrival: <strong className="text-emerald-300">{etaLabel}</strong> (Free Shipping)
-            </span>
-          </div>
-        )}
+        {etaInfo && !checkingEta && (() => {
+          const formPinDigits = String(formData.pincode || '').replace(/\D/g, '');
+          const etaPinDigits = String(etaInfo.pincode || '').replace(/\D/g, '');
+          if (formPinDigits.length !== 6 || (etaPinDigits && etaPinDigits !== formPinDigits)) {
+            return null;
+          }
+          const pinDigits = etaPinDigits || formPinDigits;
+          const isKeralaPin =
+            typeof etaInfo.is_kerala === 'boolean'
+              ? etaInfo.is_kerala
+              : /^(67|68|69)\d{4}$/.test(pinDigits);
+          const chargeVal = Number(etaInfo.delivery_charge);
+          const hasOutsideCharge = !isKeralaPin && Number.isFinite(chargeVal) && chargeVal > 0;
+          const isWarn = etaInfo.serviceable === false || (!isKeralaPin && !hasOutsideCharge);
+          return (
+            <div
+              aria-live="polite"
+              className={`px-3.5 py-2.5 rounded-xl flex items-center gap-2.5 text-xs border ${
+                isWarn
+                  ? 'bg-amber-950/40 border-amber-500/35 text-amber-200'
+                  : 'bg-emerald-950/40 border-emerald-500/35 text-emerald-200'
+              }`}
+            >
+              <Truck className="w-4 h-4 text-[#DFC18A] shrink-0" />
+              {etaInfo.serviceable === false ? (
+                <span>
+                  {etaInfo.message || 'Delivery is currently unavailable for this PIN code.'}
+                </span>
+              ) : isKeralaPin ? (
+                <span>
+                  Delivery available via <strong className="text-[#FDF8F4]">{etaInfo.courier_name}</strong> &bull; Estimated arrival: <strong className="text-emerald-300">{etaLabel}</strong> (Free Delivery in Kerala)
+                </span>
+              ) : hasOutsideCharge ? (
+                <span>
+                  Delivery available via <strong className="text-[#FDF8F4]">{etaInfo.courier_name}</strong> &bull; Estimated arrival: <strong className="text-emerald-300">{etaLabel}</strong> &bull; <strong className="text-[#DFC18A]">Delivery Charge: ₹{chargeVal.toLocaleString('en-IN')}</strong>
+                </span>
+              ) : (
+                <span>
+                  Unable to calculate the delivery charge for PIN {pinDigits} right now. Please try again in a moment.
+                </span>
+              )}
+            </div>
+          );
+        })()}
       </section>
     </div>
   );

@@ -1,0 +1,414 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Isai Tarang Admin Panel — Scoped Dark / Light Mode Theme System
+   Strictly scoped to [data-admin-theme="light"] inside AdminLayout so the
+   customer-facing storefront is never affected.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Smooth theme transition on admin surfaces when swapping modes */
+.admin-shell,
+.admin-shell aside,
+.admin-shell header,
+.admin-shell main,
+.admin-shell div,
+.admin-shell section,
+.admin-shell article,
+.admin-shell table,
+.admin-shell thead,
+.admin-shell tr,
+.admin-shell th,
+.admin-shell td,
+.admin-shell input,
+.admin-shell select,
+.admin-shell textarea,
+.admin-shell button,
+.admin-shell a {
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 320ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Circular ripple reveal when browser supports the View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: admin-theme-reveal 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes admin-theme-reveal {
+  from {
+    clip-path: circle(0px at var(--theme-toggle-x, 128px) var(--theme-toggle-y, 90vh));
+    opacity: 0.92;
+  }
+  to {
+    clip-path: circle(150vmax at var(--theme-toggle-x, 128px) var(--theme-toggle-y, 90vh));
+    opacity: 1;
+  }
+}
+
+/* Keep brand logo legible in Light Mode (deep antique gold on ivory) */
+[data-admin-theme="light"] .admin-brand-logo {
+  filter: brightness(0.62) contrast(1.25) saturate(1.2);
+}
+
+/* Light-mode root canvas & scrollbars */
+html[data-admin-theme="light"] {
+  background-color: #f6f2e9;
+  color: #1c1712;
+  color-scheme: light;
+}
+
+html[data-admin-theme="light"] body {
+  background-color: #f6f2e9;
+  color: #1c1712;
+}
+
+html[data-admin-theme="light"] ::-webkit-scrollbar-track {
+  background: #ede6d6;
+}
+
+html[data-admin-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #c5b48e;
+}
+
+html[data-admin-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: #9a721c;
+}
+
+/* ── 1. Primary Canvas & Structural Surfaces ── */
+.admin-shell[data-admin-theme="light"],
+.admin-shell[data-admin-theme="light"] .bg-\[\#090B10\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#090B10\]\/20,
+.admin-shell[data-admin-theme="light"] .bg-\[\#120B09\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#120B09\]\/70,
+.admin-shell[data-admin-theme="light"] .bg-\[\#120B09\]\/85 {
+  background-color: #f6f2e9 !important;
+}
+
+.admin-shell[data-admin-theme="light"] .bg-\[\#0D1017\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#0D1017\]\/95 {
+  background-color: rgba(239, 233, 220, 0.96) !important;
+}
+
+.admin-shell[data-admin-theme="light"] .bg-\[\#0A0D14\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#0A0D14\]\/80,
+.admin-shell[data-admin-theme="light"] .bg-\[\#141925\] {
+  background-color: #efe9dc !important;
+}
+
+.admin-shell[data-admin-theme="light"] .bg-\[\#0F131C\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#0F131C\]\/70,
+.admin-shell[data-admin-theme="light"] .bg-\[\#181113\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#1A100C\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#1A100C\]\/80,
+.admin-shell[data-admin-theme="light"] .bg-\[\#1A100C\]\/90 {
+  background-color: #ffffff !important;
+  box-shadow: 0 6px 24px -10px rgba(46, 36, 23, 0.12);
+}
+
+.admin-shell[data-admin-theme="light"] .bg-\[\#161B26\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#161B26\]\/40,
+.admin-shell[data-admin-theme="light"] .bg-\[\#161B26\]\/60,
+.admin-shell[data-admin-theme="light"] .bg-\[\#161B26\]\/70,
+.admin-shell[data-admin-theme="light"] .bg-\[\#161B26\]\/90,
+.admin-shell[data-admin-theme="light"] .bg-\[\#161C2A\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#1E2534\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#1C1408\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#261914\] {
+  background-color: #f3ede0 !important;
+}
+
+/* Hover surface overrides */
+.admin-shell[data-admin-theme="light"] .hover\:bg-\[\#0F131C\]:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-\[\#0F131C\]\/70:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-\[\#0A0D14\]:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-\[\#141925\]:hover {
+  background-color: #e9e0cc !important;
+}
+
+.admin-shell[data-admin-theme="light"] .hover\:bg-\[\#161B26\]:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-\[\#161B26\]\/60:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-\[\#161B26\]\/70:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-\[\#1E2534\]:hover {
+  background-color: #ebe3d0 !important;
+}
+
+.admin-shell[data-admin-theme="light"] .hover\:bg-white\/5:hover {
+  background-color: rgba(140, 100, 20, 0.08) !important;
+}
+
+/* Modals backdrop stays softly darkened */
+.admin-shell[data-admin-theme="light"] .bg-black\/80,
+.admin-shell[data-admin-theme="light"] .bg-black\/85 {
+  background-color: rgba(28, 23, 18, 0.48) !important;
+}
+
+/* Form controls inside light mode */
+.admin-shell[data-admin-theme="light"] input,
+.admin-shell[data-admin-theme="light"] select,
+.admin-shell[data-admin-theme="light"] textarea {
+  color: #1c1712;
+  color-scheme: light;
+}
+
+.admin-shell[data-admin-theme="light"] option {
+  background-color: #ffffff;
+  color: #1c1712;
+}
+
+.admin-shell[data-admin-theme="light"] input::placeholder,
+.admin-shell[data-admin-theme="light"] textarea::placeholder {
+  color: #7c7265 !important;
+}
+
+/* ── 2. Text & Typography (High-Contrast Warm Charcoal & Antique Gold) ── */
+.admin-shell[data-admin-theme="light"] h1,
+.admin-shell[data-admin-theme="light"] h2,
+.admin-shell[data-admin-theme="light"] h3,
+.admin-shell[data-admin-theme="light"] h4,
+.admin-shell[data-admin-theme="light"] h5,
+.admin-shell[data-admin-theme="light"] h6 {
+  color: #1c1712;
+}
+
+.admin-shell[data-admin-theme="light"] p {
+  color: #4f473d;
+}
+
+.admin-shell[data-admin-theme="light"] .text-\[\#FFFFFF\],
+.admin-shell[data-admin-theme="light"] .text-\[\#FDF8F4\],
+.admin-shell[data-admin-theme="light"] .text-\[\#F8F6F2\],
+.admin-shell[data-admin-theme="light"] .text-white {
+  color: #1c1712 !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-\[\#F5E6BE\],
+.admin-shell[data-admin-theme="light"] .text-\[\#F5E6BE\]\/80,
+.admin-shell[data-admin-theme="light"] .text-\[\#F3EAD4\] {
+  color: #2c2319 !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-\[\#A1A1AA\],
+.admin-shell[data-admin-theme="light"] .text-\[\#C7B5A7\],
+.admin-shell[data-admin-theme="light"] .text-\[\#C7C7D1\],
+.admin-shell[data-admin-theme="light"] .text-\[\#D1D5DB\],
+.admin-shell[data-admin-theme="light"] .text-\[\#A8968A\] {
+  color: #524a3f !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-\[\#A1A1AA\]\/50,
+.admin-shell[data-admin-theme="light"] .text-\[\#A1A1AA\]\/60,
+.admin-shell[data-admin-theme="light"] .text-\[\#A1A1AA\]\/80,
+.admin-shell[data-admin-theme="light"] .text-\[\#71717A\],
+.admin-shell[data-admin-theme="light"] .text-\[\#8E7B6F\] {
+  color: #665d52 !important;
+}
+
+/* Deepened antique gold text for crisp contrast on ivory & white */
+.admin-shell[data-admin-theme="light"] .text-\[\#D4AF37\],
+.admin-shell[data-admin-theme="light"] .text-\[\#D4AF37\]\/90,
+.admin-shell[data-admin-theme="light"] .text-\[\#D4AF37\]\/80,
+.admin-shell[data-admin-theme="light"] .text-\[\#D4AF37\]\/70,
+.admin-shell[data-admin-theme="light"] .text-\[\#D4AF37\]\/60,
+.admin-shell[data-admin-theme="light"] .text-\[\#D4AF37\]\/40,
+.admin-shell[data-admin-theme="light"] .text-\[\#DFC18A\],
+.admin-shell[data-admin-theme="light"] .text-\[\#DFC18A\]\/85,
+.admin-shell[data-admin-theme="light"] .text-\[\#DFC18A\]\/80,
+.admin-shell[data-admin-theme="light"] .text-\[\#DFC18A\]\/60,
+.admin-shell[data-admin-theme="light"] .text-\[\#E5C158\],
+.admin-shell[data-admin-theme="light"] .text-\[\#FFD54F\] {
+  color: #825b0c !important;
+}
+
+.admin-shell[data-admin-theme="light"] .hover\:text-\[\#FFFFFF\]:hover,
+.admin-shell[data-admin-theme="light"] .hover\:text-white:hover {
+  color: #1c1712 !important;
+}
+
+.admin-shell[data-admin-theme="light"] .hover\:text-\[\#DFC18A\]:hover,
+.admin-shell[data-admin-theme="light"] .hover\:text-\[\#FFD54F\]:hover,
+.admin-shell[data-admin-theme="light"] .hover\:text-\[\#D4AF37\]:hover {
+  color: #634406 !important;
+}
+
+/* Keep dark/white contrast intact on solid CTA buttons & gold gradient buttons */
+.admin-shell[data-admin-theme="light"] .bg-gradient-to-r.from-\[\#D4AF37\],
+.admin-shell[data-admin-theme="light"] .bg-\[\#D4AF37\],
+.admin-shell[data-admin-theme="light"] .hover\:bg-\[\#D4AF37\]:hover,
+.admin-shell[data-admin-theme="light"] .bg-amber-500,
+.admin-shell[data-admin-theme="light"] .hover\:bg-amber-500:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-amber-300:hover {
+  color: #140e06 !important;
+}
+
+.admin-shell[data-admin-theme="light"] .bg-red-700,
+.admin-shell[data-admin-theme="light"] .bg-red-600,
+.admin-shell[data-admin-theme="light"] .bg-red-800,
+.admin-shell[data-admin-theme="light"] .bg-amber-600,
+.admin-shell[data-admin-theme="light"] .bg-amber-800,
+.admin-shell[data-admin-theme="light"] .bg-emerald-600,
+.admin-shell[data-admin-theme="light"] .bg-\[\#C86A27\] {
+  color: #ffffff !important;
+}
+
+.admin-shell[data-admin-theme="light"] .bg-red-700 *,
+.admin-shell[data-admin-theme="light"] .bg-red-600 *,
+.admin-shell[data-admin-theme="light"] .bg-red-800 *,
+.admin-shell[data-admin-theme="light"] .bg-amber-600 *,
+.admin-shell[data-admin-theme="light"] .bg-amber-800 *,
+.admin-shell[data-admin-theme="light"] .bg-emerald-600 *,
+.admin-shell[data-admin-theme="light"] .bg-\[\#C86A27\] * {
+  color: #ffffff !important;
+}
+
+/* Keep solid dark button text crisp inside active tabs/pills */
+.admin-shell[data-admin-theme="light"] .text-\[\#090B10\] {
+  color: #120d06 !important;
+}
+
+/* ── 3. Borders & Dividers ── */
+.admin-shell[data-admin-theme="light"] .border-\[\#D4AF37\]\/10,
+.admin-shell[data-admin-theme="light"] .border-\[\#D4AF37\]\/15,
+.admin-shell[data-admin-theme="light"] .divide-\[\#D4AF37\]\/15 > :not(:first-child) {
+  border-color: rgba(154, 114, 28, 0.16) !important;
+}
+
+.admin-shell[data-admin-theme="light"] .border-\[\#D4AF37\]\/20,
+.admin-shell[data-admin-theme="light"] .border-\[\#D4AF37\]\/25,
+.admin-shell[data-admin-theme="light"] .border-\[\#D4AF37\]\/30 {
+  border-color: rgba(154, 114, 28, 0.28) !important;
+}
+
+.admin-shell[data-admin-theme="light"] .border-\[\#D4AF37\]\/35,
+.admin-shell[data-admin-theme="light"] .border-\[\#D4AF37\]\/40,
+.admin-shell[data-admin-theme="light"] .border-\[\#D4AF37\]\/50 {
+  border-color: rgba(154, 114, 28, 0.42) !important;
+}
+
+/* ── 4. Semantic Alert Boxes & Status Badges (all opacity variants) ── */
+/* Red / Danger */
+.admin-shell[data-admin-theme="light"] .bg-red-950,
+.admin-shell[data-admin-theme="light"] .bg-red-950\/40,
+.admin-shell[data-admin-theme="light"] .bg-red-950\/50,
+.admin-shell[data-admin-theme="light"] .bg-red-950\/60,
+.admin-shell[data-admin-theme="light"] .bg-red-950\/70,
+.admin-shell[data-admin-theme="light"] .bg-red-950\/80,
+.admin-shell[data-admin-theme="light"] .bg-red-950\/90,
+.admin-shell[data-admin-theme="light"] .bg-red-900,
+.admin-shell[data-admin-theme="light"] .bg-red-900\/60,
+.admin-shell[data-admin-theme="light"] .bg-red-900\/80,
+.admin-shell[data-admin-theme="light"] .hover\:bg-red-950\/40:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-red-950\/50:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-red-900:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-red-900\/60:hover,
+.admin-shell[data-admin-theme="light"] .hover\:bg-red-900\/80:hover {
+  background-color: #fee2e2 !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-red-200,
+.admin-shell[data-admin-theme="light"] .text-red-300,
+.admin-shell[data-admin-theme="light"] .text-red-300\/80,
+.admin-shell[data-admin-theme="light"] .text-red-400,
+.admin-shell[data-admin-theme="light"] .hover\:text-red-300:hover {
+  color: #991b1b !important;
+}
+
+/* Emerald / Success */
+.admin-shell[data-admin-theme="light"] .bg-emerald-950,
+.admin-shell[data-admin-theme="light"] .bg-emerald-950\/40,
+.admin-shell[data-admin-theme="light"] .bg-emerald-950\/50,
+.admin-shell[data-admin-theme="light"] .bg-emerald-950\/60,
+.admin-shell[data-admin-theme="light"] .bg-emerald-950\/70,
+.admin-shell[data-admin-theme="light"] .bg-emerald-950\/80,
+.admin-shell[data-admin-theme="light"] .bg-emerald-950\/90 {
+  background-color: #dcfce7 !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-emerald-200,
+.admin-shell[data-admin-theme="light"] .text-emerald-300,
+.admin-shell[data-admin-theme="light"] .text-emerald-300\/80,
+.admin-shell[data-admin-theme="light"] .text-emerald-400 {
+  color: #065f46 !important;
+}
+
+/* Amber / Warning */
+.admin-shell[data-admin-theme="light"] .bg-amber-950,
+.admin-shell[data-admin-theme="light"] .bg-amber-950\/40,
+.admin-shell[data-admin-theme="light"] .bg-amber-950\/60,
+.admin-shell[data-admin-theme="light"] .bg-amber-950\/70,
+.admin-shell[data-admin-theme="light"] .bg-amber-950\/80,
+.admin-shell[data-admin-theme="light"] .bg-amber-900,
+.admin-shell[data-admin-theme="light"] .bg-amber-900\/60,
+.admin-shell[data-admin-theme="light"] .bg-amber-500\/20 {
+  background-color: #fef3c7 !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-amber-200,
+.admin-shell[data-admin-theme="light"] .text-amber-300,
+.admin-shell[data-admin-theme="light"] .text-amber-300\/70,
+.admin-shell[data-admin-theme="light"] .text-amber-300\/80,
+.admin-shell[data-admin-theme="light"] .text-amber-400 {
+  color: #92400e !important;
+}
+
+/* Blue / Info */
+.admin-shell[data-admin-theme="light"] .bg-blue-950,
+.admin-shell[data-admin-theme="light"] .bg-blue-950\/60,
+.admin-shell[data-admin-theme="light"] .bg-blue-950\/80 {
+  background-color: #dbeafe !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-blue-300 {
+  color: #1e40af !important;
+}
+
+/* Purple */
+.admin-shell[data-admin-theme="light"] .bg-purple-950,
+.admin-shell[data-admin-theme="light"] .bg-purple-950\/40,
+.admin-shell[data-admin-theme="light"] .bg-purple-950\/60 {
+  background-color: #f3e8ff !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-purple-200,
+.admin-shell[data-admin-theme="light"] .text-purple-300,
+.admin-shell[data-admin-theme="light"] .text-purple-300\/70,
+.admin-shell[data-admin-theme="light"] .text-purple-400 {
+  color: #6b21a8 !important;
+}
+
+/* Shared Badge component overrides inside Admin Light Mode */
+.admin-shell[data-admin-theme="light"] .bg-\[\#1E130F\] {
+  background-color: #f3ece0 !important;
+  border-color: rgba(154, 114, 28, 0.25) !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-\[\#4ADE80\] {
+  color: #15803d !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-\[\#FBBF24\] {
+  color: #b45309 !important;
+}
+
+.admin-shell[data-admin-theme="light"] .text-\[\#F87171\] {
+  color: #b91c1c !important;
+}
+
+/* Donut chart track stroke inside light mode */
+.admin-shell[data-admin-theme="light"] circle[stroke="#161B26"] {
+  stroke: #e7dfd0 !important;
+}
+
+/* Keep SectionHeading divider crisp on light mode */
+.admin-shell[data-admin-theme="light"] .via-\[\#DFC18A\],
+.admin-shell[data-admin-theme="light"] .to-\[\#DFC18A\] {
+  --tw-gradient-to: #9a721c;
+  --tw-gradient-via: #b88b28;
+}
+
+.admin-shell[data-admin-theme="light"] .bg-\[\#DFC18A\] {
+  background-color: #9a721c !important;
+}

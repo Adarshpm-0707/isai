@@ -64,7 +64,7 @@ export default function RecentOrdersSection({
       </div>
 
       {/* Status Filter Tabs */}
-      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 text-xs font-semibold">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs font-semibold">
         {STATUS_FILTERS.map((st) => (
           <button
             key={st}
@@ -93,14 +93,14 @@ export default function RecentOrdersSection({
           <table className="w-full text-left text-xs font-sans">
             <thead>
               <tr className="border-b border-[#D4AF37]/25 text-[#D4AF37] uppercase font-bold tracking-wider bg-[#090B10]">
-                <th className="py-3 px-3 sm:px-4">Order ID</th>
-                <th className="py-3 px-3 sm:px-4">Customer &amp; Contact</th>
-                <th className="py-3 px-3 sm:px-4 min-w-[200px] sm:min-w-[240px]">Purchased Saree(s)</th>
-                <th className="py-3 px-3 sm:px-4">Date</th>
-                <th className="py-3 px-3 sm:px-4">Payment</th>
-                <th className="py-3 px-3 sm:px-4">Total Amount</th>
-                <th className="py-3 px-3 sm:px-4">Fulfillment Status</th>
-                <th className="py-3 px-3 sm:px-4 text-right">Actions</th>
+                <th className="py-3 px-3">Order ID</th>
+                <th className="py-3 px-2.5">Customer</th>
+                <th className="py-3 px-2.5">Items</th>
+                <th className="py-3 px-2.5">Date</th>
+                <th className="py-3 px-2.5">Payment</th>
+                <th className="py-3 px-2.5">Total</th>
+                <th className="py-3 px-2.5">Status</th>
+                <th className="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#D4AF37]/15">

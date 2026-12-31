@@ -3,12 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ShieldCheck,
   Lock,
-  Eye,
-  FileText,
   ArrowLeft,
   UserCheck,
   Database,
-  Server,
   Mail,
   CheckCircle2,
   Globe,

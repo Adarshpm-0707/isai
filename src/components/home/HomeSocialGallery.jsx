@@ -2,7 +2,12 @@ import React from 'react';
 import { Sparkles } from 'lucide-react';
 import { LotusEmblem } from '../reusable/BrandLogo';
 import ProductSectionHeader from '../reusable/ProductSectionHeader';
-import { InstagramIcon, FacebookIcon, normalizeSocialUrl, isValidPlatformUrl } from '../reusable/SocialIcons';
+import {
+  InstagramIcon,
+  FacebookIcon,
+  normalizeSocialUrl,
+  isValidPlatformUrl,
+} from '../reusable/SocialIcons';
 import { getProductImage } from '../../utils/productHelpers';
 
 export default function HomeSocialGallery({ products = [] }) {
@@ -13,7 +18,7 @@ export default function HomeSocialGallery({ products = [] }) {
         badgeIcon={Sparkles}
         title="As Seen on"
         titleAccent="Social"
-        subtitle="Tap the Instagram or Facebook icon beneath any saree to view the full post and styling reel."
+        subtitle="Tap the image or the Instagram / Facebook icon beneath any saree to view the full post and styling reel."
       />
 
       {products.length === 0 ? (
@@ -41,7 +46,7 @@ export default function HomeSocialGallery({ products = [] }) {
 
             return (
               <article key={product.id} className="group flex flex-col items-center">
-                {/* Image-only card */}
+                {/* Clean image-only card (no Instagram embed UI) */}
                 <a
                   href={primaryPostUrl}
                   target="_blank"

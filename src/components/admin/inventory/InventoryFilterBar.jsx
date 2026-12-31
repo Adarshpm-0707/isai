@@ -23,37 +23,37 @@ export default function InventoryFilterBar({
   ];
 
   return (
-    <div className="bg-[#0F131C] border border-[#D4AF37]/35 p-3.5 sm:p-5 rounded-2xl shadow-xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5 sm:gap-4 font-sans">
-      {/* Status Filter Tabs */}
-      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none w-full lg:w-auto">
+    <div className="w-full bg-[#0F131C] border border-[#D4AF37]/30 p-3.5 sm:p-4 rounded-xl space-y-3 font-sans">
+      {/* Row 1: Filter Tabs (wraps cleanly — zero clipping or scrollbar overlap) */}
+      <div className="flex flex-wrap items-center gap-2 w-full">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setStockFilter(tab.id)}
-            className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
               stockFilter === tab.id
-                ? 'bg-gradient-to-r from-[#D4AF37] to-[#B8860B] text-[#090B10] shadow-lg'
-                : 'bg-[#161B26] text-[#A1A1AA] border border-[#D4AF37]/30 hover:border-[#D4AF37] hover:text-[#FFFFFF]'
+                ? 'bg-[#D4AF37] text-[#090B10] shadow-sm'
+                : 'bg-[#161B26] text-[#A1A1AA] border border-[#D4AF37]/25 hover:border-[#D4AF37] hover:text-[#FFFFFF]'
             }`}
           >
             <span>{tab.label}</span>
-            <span className="ml-1.5 opacity-80 text-[10px]">({tab.count})</span>
+            <span className="opacity-75 text-[11px] tabular-nums">({tab.count})</span>
           </button>
         ))}
       </div>
 
-      {/* Search & Sort Controls */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
+      {/* Row 2: Full-width aligned Search & Sort Controls */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full">
         {/* Search */}
-        <div className="relative flex-1 lg:w-72">
-          <Search className="w-4 h-4 text-[#D4AF37] absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-4 h-4 text-[#D4AF37] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search saree, SKU or category..."
-            className="w-full bg-[#161B26] border border-[#D4AF37]/35 rounded-xl pl-9 pr-4 py-2 text-xs text-[#FFFFFF] placeholder:text-[#A1A1AA]/60 focus:outline-none focus:border-[#D4AF37]"
+            placeholder="Search saree, SKU, or category..."
+            className="w-full bg-[#161B26] border border-[#D4AF37]/25 rounded-lg pl-9 pr-4 py-2 text-xs sm:text-sm text-[#FFFFFF] placeholder:text-[#A1A1AA]/60 focus:outline-none focus:border-[#D4AF37]"
           />
         </div>
 
@@ -61,7 +61,7 @@ export default function InventoryFilterBar({
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="bg-[#161B26] border border-[#D4AF37]/35 text-[#FFFFFF] rounded-xl px-3 py-2 text-xs font-bold uppercase tracking-wider focus:outline-none cursor-pointer"
+          className="w-full sm:w-56 shrink-0 bg-[#161B26] border border-[#D4AF37]/25 text-[#FFFFFF] rounded-lg px-3 py-2 text-xs sm:text-sm font-medium focus:outline-none cursor-pointer"
         >
           <option value="name" className="bg-[#090B10]">Sort: Name (A-Z)</option>
           <option value="stock_asc" className="bg-[#090B10]">Stock: Low to High</option>

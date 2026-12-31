@@ -16,6 +16,7 @@ export default function Checkout() {
     cartItems = [],
     subtotal,
     discount,
+    deliveryCharge,
     appliedCoupon,
     formData,
     finalTotal,
@@ -184,6 +185,10 @@ export default function Checkout() {
               cartItems={cartItems}
               subtotal={subtotal}
               discount={discount}
+              deliveryCharge={deliveryCharge}
+              pincode={formData.pincode}
+              checkingEta={checkingEta}
+              etaInfo={etaInfo}
               appliedCoupon={appliedCoupon}
               finalTotal={finalTotal}
               submitting={submitting}
@@ -207,7 +212,7 @@ export default function Checkout() {
           <button
             type="submit"
             form="checkout-form"
-            disabled={submitting}
+            disabled={submitting || checkingEta}
             className="flex-1 max-w-[230px] py-3 px-5 rounded-full bg-[#C86A27] hover:bg-[#DB7B32] active:scale-[0.98] text-white font-semibold text-xs uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 shadow-lg shadow-[#C86A27]/25 cursor-pointer disabled:opacity-50"
           >
             {submitting ? (
@@ -217,7 +222,7 @@ export default function Checkout() {
               </>
             ) : (
               <>
-                <span>Pay {formatINR(finalTotal)}</span>
+                <span>Pay Online</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}

@@ -17,27 +17,6 @@ export { generateCustomerEmailHtml, generateAdminEmailHtml };
 
 const ADMIN_EMAIL_DEFAULT = 'isaitarangind@gmail.com';
 
-async function sendViaResend(apiKey, { to, subject, html }) {
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: 'Isai Tarang Sarees <onboarding@resend.dev>',
-      to: [to],
-      subject,
-      html,
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data?.message || data?.error || 'Resend API dispatch failed');
-  }
-  return data;
-}
-
 async function sendViaEmailJS(serviceId, templateId, publicKey, templateParams) {
   const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
     method: 'POST',
@@ -56,28 +35,6 @@ async function sendViaEmailJS(serviceId, templateId, publicKey, templateParams) 
     throw new Error(text || 'EmailJS dispatch failed');
   }
   return { success: true };
-}
-
-async function sendViaWeb3Forms(accessKey, { to, subject, html, order }) {
-  const res = await fetch('https://api.web3forms.com/submit', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      access_key: accessKey,
-      subject,
-      to_email: to,
-      from_name: 'Isai Tarang Sarees',
-      order_id: order.order_id || order.id,
-      customer_name: order.customer_name || order.shipping_address?.name,
-      total_amount: order.total || order.total_amount,
-      message_html: html,
-    }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.success === false) {
-    throw new Error(data?.message || 'Web3Forms dispatch failed');
-  }
-  return data;
 }
 
 async function sendBatchViaBackendApi(payload) {
@@ -181,12 +138,11 @@ export async function sendOrderConfirmationEmails(order) {
   const adminHtml = generateAdminEmailHtml(order);
 
   const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
-  const resendApiKey = env.VITE_RESEND_API_KEY || '';
+  // Never accept secret API keys (Resend/Web3Forms/SMTP) via VITE_* browser env vars
   const emailjsServiceId = env.VITE_EMAILJS_SERVICE_ID || '';
   const emailjsPublicKey = env.VITE_EMAILJS_PUBLIC_KEY || '';
   const emailjsCustTemplate = env.VITE_EMAILJS_TEMPLATE_CUSTOMER_ID || '';
   const emailjsAdminTemplate = env.VITE_EMAILJS_TEMPLATE_ADMIN_ID || '';
-  const web3FormsKey = env.VITE_WEB3FORMS_ACCESS_KEY || '';
 
   const results = {
     success: false,
@@ -224,29 +180,24 @@ export async function sendOrderConfirmationEmails(order) {
     return results;
   }
 
-  // Direct client-configured providers run simultaneously in parallel
-  if (resendApiKey || (emailjsServiceId && emailjsPublicKey && (emailjsCustTemplate || emailjsAdminTemplate)) || web3FormsKey) {
+  // Optional client EmailJS (public key only) runs simultaneously in parallel
+  if (emailjsServiceId && emailjsPublicKey && (emailjsCustTemplate || emailjsAdminTemplate)) {
     const parallelJobs = emailTasks.map(async (task) => {
       const isCust = task.type === 'customer_order_placed';
-      if (resendApiKey) {
-        await sendViaResend(resendApiKey, task);
-        return { task, provider: 'resend' };
+      const templateId = isCust ? emailjsCustTemplate : emailjsAdminTemplate;
+      if (!templateId) {
+        throw new Error('EmailJS template is not configured.');
       }
-      if (emailjsServiceId && emailjsPublicKey && (isCust ? emailjsCustTemplate : emailjsAdminTemplate)) {
-        const templateId = isCust ? emailjsCustTemplate : emailjsAdminTemplate;
-        await sendViaEmailJS(emailjsServiceId, templateId, emailjsPublicKey, {
-          to_email: task.to,
-          customer_name: order.customer_name || order.shipping_address?.name,
-          customer_email: customerEmail,
-          customer_phone: order.customer_phone || order.shipping_address?.phone,
-          order_id: orderId,
-          total_amount: formatINR(order.total || order.total_amount || 0),
-          html_content: task.html,
-        });
-        return { task, provider: 'emailjs' };
-      }
-      await sendViaWeb3Forms(web3FormsKey, { ...task, order });
-      return { task, provider: 'web3forms' };
+      await sendViaEmailJS(emailjsServiceId, templateId, emailjsPublicKey, {
+        to_email: task.to,
+        customer_name: order.customer_name || order.shipping_address?.name,
+        customer_email: customerEmail,
+        customer_phone: order.customer_phone || order.shipping_address?.phone,
+        order_id: orderId,
+        total_amount: formatINR(order.total || order.total_amount || 0),
+        html_content: task.html,
+      });
+      return { task, provider: 'emailjs' };
     });
 
     const settled = await Promise.allSettled(parallelJobs);

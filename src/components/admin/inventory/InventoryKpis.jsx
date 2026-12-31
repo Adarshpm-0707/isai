@@ -2,7 +2,7 @@ import React from 'react';
 import {
   Boxes,
   Coins,
-  DollarSign,
+  IndianRupee,
   Percent,
   TrendingUp,
   AlertTriangle,
@@ -160,7 +160,7 @@ export default function InventoryKpis({
               Total Selling Amount
             </span>
             <div className="w-8 h-8 rounded-lg bg-[#161B26] border border-[#D4AF37]/30 flex items-center justify-center text-[#FFD54F]">
-              <DollarSign className="w-4 h-4" />
+              <IndianRupee className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">

@@ -7,15 +7,38 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..');
 
+const dotEnvCache = new Map();
+const ENV_STAT_TTL_MS = 5000;
+
 /**
  * Parse .env file into a key-value map without mutating process.env.
+ * Cached in memory (permanent in production; mtime-checked at most every 5s in dev)
+ * so high-concurrency requests never block the Node.js event loop on fs.readFileSync.
  */
 export function readDotEnv(rootDir = DEFAULT_ROOT_DIR) {
   const envPath = path.resolve(rootDir, '.env');
-  const parsed = {};
-  if (!fs.existsSync(envPath)) return parsed;
+  const now = Date.now();
+  const cached = dotEnvCache.get(envPath);
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (cached && (isProd || now - cached.checkedAt < ENV_STAT_TTL_MS)) {
+    return cached.parsed;
+  }
+
+  if (!fs.existsSync(envPath)) {
+    const empty = {};
+    dotEnvCache.set(envPath, { parsed: empty, mtimeMs: 0, checkedAt: now });
+    return empty;
+  }
 
   try {
+    const stat = fs.statSync(envPath);
+    if (cached && cached.mtimeMs === stat.mtimeMs) {
+      cached.checkedAt = now;
+      return cached.parsed;
+    }
+
+    const parsed = {};
     const lines = fs.readFileSync(envPath, 'utf-8').split(/\r?\n/);
     for (const line of lines) {
       const trimmed = line.trim();
@@ -27,10 +50,16 @@ export function readDotEnv(rootDir = DEFAULT_ROOT_DIR) {
         parsed[key] = val;
       }
     }
+    dotEnvCache.set(envPath, { parsed, mtimeMs: stat.mtimeMs, checkedAt: now });
+    return parsed;
   } catch (err) {
     console.warn('[EmailConfig] Failed reading .env:', err.message);
+    return cached?.parsed || {};
   }
-  return parsed;
+}
+
+export function clearDotEnvCache() {
+  dotEnvCache.clear();
 }
 
 /**
@@ -49,9 +78,10 @@ export function getEmailConfig(rootDir = DEFAULT_ROOT_DIR) {
     return '';
   };
 
-  const adminEmail = pick('VITE_ADMIN_EMAIL', 'ADMIN_EMAIL', 'GMAIL_USER') || 'isaitarangind@gmail.com';
-  const gmailUser = pick('GMAIL_USER', 'SMTP_USER', 'VITE_ADMIN_EMAIL') || 'isaitarangind@gmail.com';
-  const rawGmailPass = pick('GMAIL_APP_PASSWORD', 'VITE_GMAIL_APP_PASSWORD', 'SMTP_PASS');
+  const adminEmail = pick('ADMIN_EMAIL', 'VITE_ADMIN_EMAIL', 'GMAIL_USER') || 'isaitarangind@gmail.com';
+  const gmailUser = pick('GMAIL_USER', 'SMTP_USER', 'ADMIN_EMAIL') || 'isaitarangind@gmail.com';
+  // Server-only secret env names — never read VITE_-prefixed secrets
+  const rawGmailPass = pick('GMAIL_APP_PASSWORD', 'SMTP_PASS');
   const gmailAppPassword = rawGmailPass ? rawGmailPass.replace(/\s+/g, '') : '';
 
   const smtpHost = pick('SMTP_HOST');
@@ -60,9 +90,9 @@ export function getEmailConfig(rootDir = DEFAULT_ROOT_DIR) {
   const smtpUser = pick('SMTP_USER') || gmailUser;
   const smtpPass = pick('SMTP_PASS') || gmailAppPassword;
 
-  const resendApiKey = pick('RESEND_API_KEY', 'VITE_RESEND_API_KEY');
+  const resendApiKey = pick('RESEND_API_KEY');
   const resendFrom = pick('RESEND_FROM_EMAIL') || 'Isai Tarang Sarees <onboarding@resend.dev>';
-  const web3FormsKey = pick('VITE_WEB3FORMS_ACCESS_KEY', 'WEB3FORMS_ACCESS_KEY');
+  const web3FormsKey = pick('WEB3FORMS_ACCESS_KEY');
 
   return {
     adminEmail,
@@ -311,12 +341,12 @@ export async function dispatchOrderEmails(payload, rootDir = DEFAULT_ROOT_DIR) {
           body: {
             success: false,
             provider: config.smtpHost ? 'custom_smtp' : 'gmail_smtp',
-            error: smtpError,
+            error: 'Email delivery failed. Please check server SMTP configuration.',
             results: messages.map((m) => ({
               type: m.type || 'notification',
               to: m.to,
               success: false,
-              error: smtpError,
+              error: 'Email delivery failed.',
             })),
           },
         };
@@ -346,13 +376,13 @@ export async function dispatchOrderEmails(payload, rootDir = DEFAULT_ROOT_DIR) {
       };
     } catch (err) {
       const resendErr = err.message || 'Resend dispatch failed';
+      console.error('[EmailDispatcher] ❌ Resend error:', resendErr);
       return {
         statusCode: 500,
         body: {
           success: false,
           provider: 'resend',
-          error: resendErr,
-          smtpFallbackError: smtpError || undefined,
+          error: 'Email delivery failed. Please try again later.',
         },
       };
     }
@@ -360,7 +390,7 @@ export async function dispatchOrderEmails(payload, rootDir = DEFAULT_ROOT_DIR) {
 
   return {
     statusCode: 500,
-    body: { success: false, error: smtpError || 'Email dispatch failed' },
+    body: { success: false, error: 'Email dispatch failed.' },
   };
 }
 

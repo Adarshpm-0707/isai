@@ -31,7 +31,7 @@ export function getItemDetails(item) {
   // If prod is incomplete or missing discount_price, look up product in cached storage
   if (!prod.discount_price && typeof window !== 'undefined') {
     try {
-      const cached = JSON.parse(localStorage.getItem('isai_products') || '[]');
+      const cached = JSON.parse(localStorage.getItem('isai_tarang_products') || '[]');
       const matched = Array.isArray(cached) && cached.find(
         (p) =>
           (p.id && (p.id === item.product_id || p.id === item.id)) ||
@@ -40,7 +40,9 @@ export function getItemDetails(item) {
       if (matched) {
         prod = { ...matched, ...prod };
       }
-    } catch (_) {}
+    } catch {
+      // Ignore invalid local cache
+    }
   }
 
   const name = prod.name || rawName;
@@ -177,6 +179,7 @@ export function buildProductMap(products = []) {
       id: p.id,
       name: p.name || 'Heritage Saree',
       category: p.category || 'Pure Silk',
+      regularPrice: rawPrice > 0 ? rawPrice : selling,
       selling,
       cost,
       hasExplicitCost,
@@ -236,6 +239,14 @@ export function calculateOrderFinancials(order, productMap = null) {
 
     const qty = Math.max(0, Number(details.qty) || 0);
     const unitPrice = details.price > 0 ? details.price : lookupProd?.selling || 0;
+    const rawMrp = Math.max(
+      Number(details.regularPrice || 0),
+      Number(lookupProd?.regularPrice || 0),
+      unitPrice
+    );
+    const unitDiscount = Math.max(0, rawMrp - unitPrice);
+    const discountPercent =
+      rawMrp > 0 && unitDiscount > 0 ? Math.round((unitDiscount / rawMrp) * 100) : 0;
     const itemExplicitCost =
       Number(it.cost) > 0
         ? Number(it.cost)
@@ -256,6 +267,7 @@ export function calculateOrderFinancials(order, productMap = null) {
     const lineRevenue = unitPrice * qty;
     const lineCost = unitCost * qty;
     const lineProfit = lineRevenue - lineCost;
+    const unitProfit = unitPrice - unitCost;
     const category = details.category || lookupProd?.category || 'Pure Silk';
     const name = details.name || lookupProd?.name || 'Heritage Saree';
 
@@ -267,9 +279,14 @@ export function calculateOrderFinancials(order, productMap = null) {
       name,
       category,
       unitPrice,
+      unitRegularPrice: rawMrp,
+      unitDiscount,
+      discountPercent,
       unitCost,
+      unitProfit,
       qty,
       lineRevenue,
+      lineRegularRevenue: rawMrp * qty,
       lineCost,
       lineProfit,
       image: details.image,

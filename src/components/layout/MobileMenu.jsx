@@ -13,8 +13,7 @@ import {
   User, 
   MessageCircle, 
   ArrowRight,
-  MapPin,
-  Sparkles
+  MapPin
 } from 'lucide-react';
 import BrandLogo, { LotusEmblem } from '../reusable/BrandLogo';
 
@@ -26,7 +25,7 @@ const NAV_LINKS = [
   { to: '/contact', label: 'Contact', icon: Phone, subtitle: 'Concierge & Studio' },
 ];
 
-export default function MobileMenu({ isOpen, onClose, user, cartCount, logout }) {
+export default function MobileMenu({ isOpen, onClose, user, logout }) {
   const location = useLocation();
 
   return (

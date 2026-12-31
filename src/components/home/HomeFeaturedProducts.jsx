@@ -8,9 +8,7 @@ import { ElasticReel } from '../ui/elastic-reel';
 export default function HomeFeaturedProducts({
   products = [],
   featuredProducts = [],
-  productFilterCategories = [],
   activeFilter = 'All',
-  setActiveFilter = () => {},
 }) {
   const navigate = useNavigate();
   const reelRef = useRef(null);
@@ -42,26 +40,6 @@ export default function HomeFeaturedProducts({
         actionText="Explore All"
         actionLink="/products"
       />
-
-      {/* ── DYNAMIC CATEGORY FILTER TABS ── */}
-      {productFilterCategories && productFilterCategories.length > 1 && (
-        <div className="flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap mb-6 sm:mb-8">
-          {productFilterCategories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setActiveFilter(cat)}
-              className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium tracking-wide transition-all cursor-pointer active:scale-95 ${
-                activeFilter === cat
-                  ? 'bg-[#DFC18A] text-[#120B09] font-semibold shadow-[0_2px_12px_rgba(223,193,138,0.35)] scale-105'
-                  : 'bg-[#1C120E] text-[#C7B5A7] hover:text-[#FDF8F4] border border-[#2F1C15] hover:border-[#DFC18A]/40'
-              }`}
-            >
-              {cat === 'All' ? 'All Sarees' : cat}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* ── FEATURED PRODUCTS SHOWCASE: ELASTIC REEL ANIMATION (FULLY RESPONSIVE) ── */}
       {displayProducts.length === 0 ? (

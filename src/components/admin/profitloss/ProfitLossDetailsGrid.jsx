@@ -29,7 +29,7 @@ export default function ProfitLossDetailsGrid({ metrics }) {
         <div className="space-y-3 text-xs font-sans">
           <div className="flex justify-between items-center py-1.5 border-b border-[#D4AF37]/15 gap-2">
             <span className="text-[#A1A1AA]">
-              Product Sales Revenue (Price &times; Qty, Excl. Shipping)
+              Discount Sales Total (Discount Price &times; Qty Sold)
             </span>
             <span className="font-bold text-[#FFFFFF] whitespace-nowrap">
               + ₹{grossRevenue.toLocaleString('en-IN')}
@@ -38,7 +38,7 @@ export default function ProfitLossDetailsGrid({ metrics }) {
 
           <div className="flex justify-between items-center py-1.5 border-b border-[#D4AF37]/15 gap-2">
             <span className="text-[#A1A1AA]">
-              Product Cost (COGS){hasEstimatedCost ? ' *' : ''}
+              Total Cost Price (Cost Price &times; Qty Sold){hasEstimatedCost ? ' *' : ''}
             </span>
             <span className="font-bold text-amber-300 whitespace-nowrap">
               - ₹{totalCOGS.toLocaleString('en-IN')}

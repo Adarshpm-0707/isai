@@ -1,12 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import useCart from '../hooks/useCart';
 import useAuth from '../hooks/useAuth';
-import { supabase } from '../lib/supabaseClient';
 import { checkoutService } from '../services/checkoutService';
-import PriceTag from '../components/reusable/PriceTag';
 import BrandLogo from '../components/reusable/BrandLogo';
-import { CreditCard, Landmark, AlertCircle, CheckCircle, ArrowLeft } from 'lucide-react';
+import { CreditCard, Landmark, AlertCircle, CheckCircle, ArrowLeft, Loader2 } from 'lucide-react';
 import { FloralOrnament } from '../components/reusable/FloralOrnament';
 
 const loadScript = (src) => {
@@ -33,11 +31,21 @@ export default function Payment() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { cartItems, totalAmount, clearCart } = useCart();
+  const { cartItems, subtotal, discount = 0, appliedCoupon = null, clearCart } = useCart();
 
   const shippingAddress = location.state?.shippingAddress;
+  const cleanPin = String(shippingAddress?.pincode || '').replace(/\D/g, '');
+  const isKeralaPin = /^(67|68|69)\d{4}$/.test(cleanPin);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [etaInfo, setEtaInfo] = useState(null);
+  const [checkingEta, setCheckingEta] = useState(false);
+  const simTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (simTimerRef.current) clearTimeout(simTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (!shippingAddress && cartItems.length > 0) {
@@ -45,6 +53,64 @@ export default function Payment() {
       navigate('/checkout');
     }
   }, [shippingAddress, cartItems, navigate]);
+
+  // Fetch live PIN-based delivery charge (FREE in Kerala; combined courier charge outside Kerala)
+  useEffect(() => {
+    if (cleanPin.length !== 6) {
+      setEtaInfo(null);
+      setCheckingEta(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setCheckingEta(true);
+    checkoutService
+      .checkServiceability(cleanPin, cartItems)
+      .then((res) => {
+        if (!cancelled) setEtaInfo(res || null);
+      })
+      .catch(() => {
+        if (!cancelled) setEtaInfo(null);
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingEta(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cleanPin, cartItems]);
+
+  const matchedEta = etaInfo && String(etaInfo.pincode || '') === cleanPin ? etaInfo : null;
+  const resolvedIsKerala =
+    typeof matchedEta?.is_kerala === 'boolean' ? matchedEta.is_kerala : isKeralaPin;
+  const stateShippingFee = location.state?.shippingFee;
+
+  const deliveryCharge = useMemo(() => {
+    if (cleanPin.length !== 6) return 0;
+    if (resolvedIsKerala) return 0;
+    if (matchedEta && matchedEta.delivery_charge !== null && matchedEta.delivery_charge !== undefined) {
+      const val = Number(matchedEta.delivery_charge);
+      if (Number.isFinite(val) && val > 0) return Math.ceil(val);
+    }
+    if (stateShippingFee !== undefined && stateShippingFee !== null) {
+      const fallback = Number(stateShippingFee);
+      if (Number.isFinite(fallback) && fallback > 0) return Math.ceil(fallback);
+    }
+    return 0;
+  }, [cleanPin, resolvedIsKerala, matchedEta, stateShippingFee]);
+
+  const chargeMissing =
+    cleanPin.length === 6 &&
+    !checkingEta &&
+    !resolvedIsKerala &&
+    deliveryCharge <= 0 &&
+    Boolean(matchedEta?.rate_missing || !matchedEta);
+
+  const isUnserviceable = Boolean(matchedEta && matchedEta.serviceable === false);
+
+  const finalTotal = useMemo(
+    () => Math.max(0, Number(subtotal || 0) - Number(discount || 0) + deliveryCharge),
+    [subtotal, discount, deliveryCharge]
+  );
 
   const handleOrderCreation = async (razorpayResponse, { simulated = false, db_order_id = null } = {}) => {
     try {
@@ -54,7 +120,12 @@ export default function Payment() {
       const order = await checkoutService.verifyRazorpayPayment({
         cartItems,
         shippingAddress,
-        totalAmount,
+        coupon: appliedCoupon,
+        coupon_code: appliedCoupon?.code || null,
+        subtotal,
+        discount,
+        shippingFee: deliveryCharge,
+        totalAmount: finalTotal,
         userId: user?.id || null,
         razorpayResponse,
         simulated,
@@ -67,7 +138,11 @@ export default function Payment() {
         state: {
           order,
           orderId: order.id || order.order_id,
-          totalAmount,
+          totalAmount: finalTotal,
+          subtotal,
+          discount,
+          shippingFee: deliveryCharge,
+          couponCode: appliedCoupon?.code || order.coupon_code || null,
           items: order.items || cartItems,
           shippingAddress,
           paymentMethod: simulated ? 'Online Payment (Prepaid)' : 'Razorpay Online (Verified)',
@@ -81,7 +156,24 @@ export default function Payment() {
     }
   };
 
+  const ensureDeliveryReady = () => {
+    if (checkingEta) {
+      setError('Calculating delivery charge for your PIN code. Please wait a moment.');
+      return false;
+    }
+    if (isUnserviceable) {
+      setError(matchedEta?.message || `Delivery is currently unavailable for PIN ${cleanPin}.`);
+      return false;
+    }
+    if (chargeMissing) {
+      setError('Could not load the delivery charge for this outside-Kerala PIN code. Please try again.');
+      return false;
+    }
+    return true;
+  };
+
   const handleRazorpayPayment = async () => {
+    if (!ensureDeliveryReady()) return;
     setLoading(true);
     setError(null);
 
@@ -92,7 +184,7 @@ export default function Payment() {
       return;
     }
 
-    if (Math.round(totalAmount * 100) < 100) {
+    if (Math.round(finalTotal * 100) < 100) {
       setError('Minimum payable amount for Razorpay checkout is ₹1.00.');
       setLoading(false);
       return;
@@ -107,8 +199,11 @@ export default function Payment() {
 
     try {
       const rzpOrder = await checkoutService.createRazorpayOrder({
-        amount: totalAmount,
+        amount: finalTotal,
         currency: 'INR',
+        items: cartItems,
+        coupon_code: appliedCoupon?.code || null,
+        pincode: shippingAddress?.pincode || '',
       });
 
       const options = {
@@ -158,9 +253,14 @@ export default function Payment() {
   };
 
   const handleSimulatedPayment = async () => {
+    if (!import.meta.env.DEV) {
+      setError('Simulated payments are disabled in production.');
+      return;
+    }
+    if (!ensureDeliveryReady()) return;
     setLoading(true);
-    setTimeout(async () => {
-      const mockPaymentId = `sim-pay-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+    simTimerRef.current = setTimeout(async () => {
+      const mockPaymentId = `sim-pay-${Math.random().toString(36).slice(2, 11).toUpperCase()}`;
       await handleOrderCreation({ razorpay_payment_id: mockPaymentId }, { simulated: true });
     }, 1200);
   };
@@ -210,14 +310,55 @@ export default function Payment() {
         )}
 
         <div className="bg-[#1E130F] border border-[#35221B] rounded-2xl p-6 sm:p-8 space-y-6 shadow-2xl">
-          <div className="flex items-center justify-between pb-4 border-b border-[#2C1C16]">
-            <div>
-              <p className="text-xs text-[#8E7B6F]">Total Payable Amount</p>
-              <p className="text-2xl font-bold text-[#FDF8F4] mt-0.5">₹{totalAmount.toLocaleString('en-IN')}</p>
+          <div className="space-y-3 pb-4 border-b border-[#2C1C16]">
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between text-[#C7B5A7]">
+                <span>Subtotal</span>
+                <span className="text-[#FDF8F4] font-medium tabular-nums">
+                  ₹{Number(subtotal || 0).toLocaleString('en-IN')}
+                </span>
+              </div>
+              {discount > 0 && (
+                <div className="flex items-center justify-between text-emerald-400">
+                  <span>
+                    Coupon Discount{appliedCoupon?.code ? ` (${appliedCoupon.code})` : ''}
+                  </span>
+                  <span className="font-medium tabular-nums">
+                    -₹{Number(discount).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-[#C7B5A7]">
+                <span>Delivery Charge{cleanPin ? ` (PIN ${cleanPin})` : ''}</span>
+                {checkingEta ? (
+                  <span className="inline-flex items-center gap-1.5 text-[#DFC18A] font-medium">
+                    <Loader2 className="w-3 h-3 animate-spin" /> Calculating...
+                  </span>
+                ) : isUnserviceable ? (
+                  <span className="text-amber-300 font-medium">Unavailable</span>
+                ) : resolvedIsKerala ? (
+                  <span className="text-emerald-400 font-semibold tracking-wide">FREE</span>
+                ) : deliveryCharge > 0 ? (
+                  <span className="text-[#FDF8F4] font-semibold tabular-nums">
+                    ₹{deliveryCharge.toLocaleString('en-IN')}
+                  </span>
+                ) : (
+                  <span className="text-amber-300 font-medium">Pending</span>
+                )}
+              </div>
             </div>
-            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[#160E0B] border border-[#35221B] text-[#DFC18A]">
-              256-bit SSL Secure
-            </span>
+
+            <div className="flex items-center justify-between pt-3 border-t border-[#2C1C16]">
+              <div>
+                <p className="text-xs text-[#8E7B6F]">Total Payable Amount</p>
+                <p className="text-2xl font-bold text-[#FDF8F4] mt-0.5 tabular-nums">
+                  ₹{finalTotal.toLocaleString('en-IN')}
+                </p>
+              </div>
+              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[#160E0B] border border-[#35221B] text-[#DFC18A]">
+                256-bit SSL Secure
+              </span>
+            </div>
           </div>
 
           <div className="space-y-4">
@@ -242,26 +383,28 @@ export default function Payment() {
               <CheckCircle className="w-5 h-5 text-[#C86A27] opacity-60 group-hover:opacity-100" />
             </div>
 
-            {/* Test Simulation Mode */}
-            <div
-              onClick={handleSimulatedPayment}
-              className="p-5 rounded-xl border border-[#35221B] hover:border-[#DFC18A]/60 bg-[#160E0B]/70 transition-all cursor-pointer flex justify-between items-center group"
-            >
-              <div className="flex gap-4 items-center">
-                <div className="w-12 h-12 rounded-full bg-[#1E130F] border border-[#35221B] flex items-center justify-center text-[#8E7B6F]">
-                  <CreditCard className="w-6 h-6" />
+            {/* Test Simulation Mode — strictly hidden in production builds */}
+            {import.meta.env.DEV && (
+              <div
+                onClick={handleSimulatedPayment}
+                className="p-5 rounded-xl border border-[#35221B] hover:border-[#DFC18A]/60 bg-[#160E0B]/70 transition-all cursor-pointer flex justify-between items-center group"
+              >
+                <div className="flex gap-4 items-center">
+                  <div className="w-12 h-12 rounded-full bg-[#1E130F] border border-[#35221B] flex items-center justify-center text-[#8E7B6F]">
+                    <CreditCard className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-semibold text-[#C7B5A7] group-hover:text-[#FDF8F4] transition-colors">
+                      Simulate Payment (Sandbox Test)
+                    </h4>
+                    <p className="text-xs text-[#8E7B6F]">
+                      Instant test transaction for rapid order verification (dev only)
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-sm font-semibold text-[#C7B5A7] group-hover:text-[#FDF8F4] transition-colors">
-                    Simulate Payment (Sandbox Test)
-                  </h4>
-                  <p className="text-xs text-[#8E7B6F]">
-                    Instant test transaction for rapid order verification
-                  </p>
-                </div>
+                <CheckCircle className="w-5 h-5 text-[#8E7B6F] opacity-50 group-hover:opacity-100" />
               </div>
-              <CheckCircle className="w-5 h-5 text-[#8E7B6F] opacity-50 group-hover:opacity-100" />
-            </div>
+            )}
           </div>
         </div>
       </div>

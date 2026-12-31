@@ -48,6 +48,7 @@ export default function OrderSuccess() {
     }, 0) || totalAmount)
   );
   const discount = Number(orderState.discount ?? order.discount ?? order.discount_amount ?? 0);
+  const shippingFee = Math.max(0, Number(orderState.shippingFee ?? order.shipping_fee ?? 0));
   const couponCode = orderState.couponCode || order.coupon_code || order.coupon?.code || null;
   const shippingAddress = orderState.shippingAddress || order.shipping_address || {};
   const paymentMethod = 'Online Payment (Prepaid)';
@@ -79,6 +80,7 @@ export default function OrderSuccess() {
       items,
       shipping_address: shippingAddress,
       subtotal,
+      shipping_fee: shippingFee,
       discount,
       discount_amount: discount,
       coupon_code: couponCode,
@@ -296,6 +298,12 @@ export default function OrderSuccess() {
                     <span>-₹{discount.toLocaleString('en-IN')}</span>
                   </div>
                 )}
+                <div className="flex justify-between text-[#6D5D53]">
+                  <span>Delivery Charge</span>
+                  <span className={shippingFee > 0 ? 'font-semibold text-[#140E0C]' : 'font-semibold text-emerald-800'}>
+                    {shippingFee > 0 ? `₹${shippingFee.toLocaleString('en-IN')}` : 'FREE'}
+                  </span>
+                </div>
                 <div className="flex justify-between pt-1.5 border-t border-[#C7BBAA] font-bold text-sm text-[#140E0C]">
                   <span>Amount Paid</span>
                   <span className="text-[#8F4412] font-black text-base">

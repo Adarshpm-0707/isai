@@ -133,11 +133,12 @@ export default function DailySellingReportTable({
                               <thead>
                                 <tr className="border-b border-[#D4AF37]/15 text-[#D4AF37]/90 uppercase font-bold bg-[#161B26]">
                                   <th className="py-2 px-3">Product Sold</th>
-                                  <th className="py-2 px-3 text-right whitespace-nowrap">Product Price</th>
-                                  <th className="py-2 px-3 text-center whitespace-nowrap">Unit Qty</th>
-                                  <th className="py-2 px-3 text-right whitespace-nowrap">Line Revenue</th>
-                                  <th className="py-2 px-3 text-right whitespace-nowrap">Cost</th>
-                                  <th className="py-2 px-3 text-right whitespace-nowrap">Profit</th>
+                                  <th className="py-2 px-3 text-right whitespace-nowrap">Discount Price</th>
+                                  <th className="py-2 px-3 text-right whitespace-nowrap">Cost Price</th>
+                                  <th className="py-2 px-3 text-center whitespace-nowrap">Qty Sold</th>
+                                  <th className="py-2 px-3 text-right whitespace-nowrap">Discount Total</th>
+                                  <th className="py-2 px-3 text-right whitespace-nowrap">Cost Total</th>
+                                  <th className="py-2 px-3 text-right whitespace-nowrap">Profit / Loss</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-[#D4AF37]/10">
@@ -150,6 +151,9 @@ export default function DailySellingReportTable({
                                       </td>
                                       <td className="py-2 px-3 text-right font-mono text-[#FFFFFF] whitespace-nowrap">
                                         ₹{Number(item.unitPrice || 0).toLocaleString('en-IN')}
+                                      </td>
+                                      <td className="py-2 px-3 text-right font-mono text-amber-300 whitespace-nowrap">
+                                        ₹{Number(item.unitCost || 0).toLocaleString('en-IN')}
                                       </td>
                                       <td className="py-2 px-3 text-center font-bold text-[#FFFFFF] whitespace-nowrap">
                                         {item.qty}

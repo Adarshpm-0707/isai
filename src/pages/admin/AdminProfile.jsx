@@ -12,7 +12,6 @@ export default function AdminProfile() {
   const [email, setEmail] = useState(adminProfile?.email || adminUser?.email || "");
   
   // Password Change State
-  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 

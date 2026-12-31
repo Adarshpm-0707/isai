@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { supabase } from '../lib/supabaseClient';
 import { productService } from '../services/productService';
 import { orderService } from '../services/orderService';
 import { customerService } from '../services/customerService';
@@ -100,17 +99,18 @@ export function useAdminDashboard() {
 
   const handleDeleteOrder = async (order) => {
     const orderNum = order.order_id || order.id || 'this order';
-    if (!window.confirm(`Are you sure you want to permanently delete order #${orderNum}?`)) {
+    if (!window.confirm(`Permanently delete order #${orderNum}?\n\nThis will also cancel it on Shiprocket (moving it out of Orders → New) and restore product stock.`)) {
       return;
     }
     try {
-      await orderService.deleteOrder(order);
+      const res = await orderService.deleteOrder(order);
       setStats((prev) => ({
         ...prev,
         recentOrders: prev.recentOrders.filter(
           (o) => o.id !== order.id && o.order_id !== order.order_id
         ),
       }));
+      if (res?.note) alert(res.note);
       fetchStats();
     } catch (err) {
       console.error('Failed to delete order:', err);

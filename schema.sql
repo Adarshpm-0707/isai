@@ -42,9 +42,9 @@ create table if not exists products (
   slug text unique,
   description text,
   price numeric check (price >= 0),
-  discount_price numeric,
-  original_price numeric,
-  offer_price numeric,
+  discount_price numeric check (discount_price is null or discount_price >= 0),
+  original_price numeric check (original_price is null or original_price >= 0),
+  offer_price numeric check (offer_price is null or offer_price >= 0),
   stock int default 0 check (stock >= 0),
   category text,
   category_id uuid references categories(id) on delete set null,
@@ -57,7 +57,13 @@ create table if not exists products (
   color_group text,
   rating numeric default 0,
   review_count int default 0,
-  cost numeric default 0,
+  cost numeric default 0 check (cost is null or cost >= 0),
+  sku text,
+  hsn text,
+  weight numeric check (weight is null or weight > 0),
+  length numeric check (length is null or length > 0),
+  width numeric check (width is null or width > 0),
+  height numeric check (height is null or height > 0),
   created_at timestamptz default now()
 );
 
@@ -116,16 +122,16 @@ create table if not exists orders (
   customer_email text,
   customer_phone text,
   items jsonb,
-  subtotal numeric,
-  shipping_fee numeric default 0,
-  discount_amount numeric default 0,
-  discount numeric default 0,
+  subtotal numeric check (subtotal is null or subtotal >= 0),
+  shipping_fee numeric default 0 check (shipping_fee is null or shipping_fee >= 0),
+  discount_amount numeric default 0 check (discount_amount is null or discount_amount >= 0),
+  discount numeric default 0 check (discount is null or discount >= 0),
   coupon_code text,
-  cod_fee numeric default 0,
-  total numeric not null,
-  total_amount numeric,
+  cod_fee numeric default 0 check (cod_fee is null or cod_fee >= 0),
+  total numeric not null check (total >= 0),
+  total_amount numeric check (total_amount is null or total_amount >= 0),
   payment_method text default 'prepaid',
-  status text check (status in ('pending', 'paid', 'confirmed', 'failed', 'processing', 'shipped', 'delivered', 'cancelled')) default 'pending',
+  status text check (status in ('pending', 'paid', 'confirmed', 'failed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'undelivered', 'rto_initiated', 'rto_delivered', 'cancelled')) default 'pending',
   shipping_address jsonb,
   coupon_id uuid references coupons(id),
   razorpay_order_id text,
@@ -133,6 +139,26 @@ create table if not exists orders (
   razorpay_signature text,
   shiprocket_order_id text,
   shiprocket_shipment_id text,
+  shiprocket_awb text,
+  shiprocket_courier text,
+  shiprocket_courier_id integer,
+  shiprocket_label_url text,
+  shiprocket_manifest_url text,
+  shiprocket_tracking_url text,
+  shiprocket_status text,
+  shiprocket_status_code integer,
+  shiprocket_etd text,
+  shiprocket_pickup_status text,
+  shiprocket_pickup_scheduled_date timestamptz,
+  shiprocket_shipping_charge numeric,
+  shiprocket_error text,
+  shiprocket_synced_at timestamptz,
+  shiprocket_cancelled_at timestamptz,
+  shiprocket_cancellation_reason text,
+  shiprocket_return_order_id text,
+  shiprocket_return_shipment_id text,
+  shiprocket_return_awb text,
+  shiprocket_return_status text,
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
@@ -219,7 +245,31 @@ as $$
   );
 $$;
 
-grant execute on function public.is_admin() to anon, authenticated;
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
+
+-- Prevent non-admin users from altering their own role or reactivating is_active
+create or replace function public.prevent_profile_privilege_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if current_user not in ('postgres', 'supabase_admin')
+     and coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role'
+     and not public.is_admin() then
+    new.role := old.role;
+    new.is_active := old.is_active;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_prevent_profile_privilege_change on public.profiles;
+create trigger trg_prevent_profile_privilege_change
+  before update on public.profiles
+  for each row execute procedure public.prevent_profile_privilege_change();
 
 -- handle_new_user trigger function (always assigns lowest-privilege 'user' role)
 create or replace function public.handle_new_user()

@@ -41,7 +41,9 @@ export const couponService = {
         saveLocalCoupons(res.data);
         return res.data;
       }
-    } catch (e) {}
+    } catch {
+      // Fallback to local coupons
+    }
 
     return getLocalCoupons();
   },
@@ -92,7 +94,7 @@ export const couponService = {
     return true;
   },
 
-  async validateCoupon(code, cartTotal, userId) {
+  async validateCoupon(code, cartTotal) {
     if (!code || !code.trim()) {
       throw new Error('Please enter a coupon code');
     }

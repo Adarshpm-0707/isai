@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { categoryService } from '../../services/categoryService';
 import { productService } from '../../services/productService';
@@ -32,7 +32,7 @@ export default function ManageProducts() {
     }
   };
 
-  const fetchAllProducts = async () => {
+  const fetchAllProducts = useCallback(async () => {
     // 1. Instantly show local products (0 ms wait)
     const local = productService.getLocalProducts();
     if (local && local.length > 0) {
@@ -59,7 +59,7 @@ export default function ManageProducts() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, categoryFilter]);
 
   useEffect(() => {
     fetchCategories();
@@ -82,7 +82,7 @@ export default function ManageProducts() {
 
     window.addEventListener('isai:products_updated', handleProductsUpdated);
     return () => window.removeEventListener('isai:products_updated', handleProductsUpdated);
-  }, [search, categoryFilter]);
+  }, [search, categoryFilter, fetchAllProducts]);
 
   const handleDelete = async (product) => {
     const id = typeof product === 'object' ? product.id : product;
@@ -102,8 +102,8 @@ export default function ManageProducts() {
     <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8 text-[#F5E6BE] font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <SectionHeading
-          title="Product Inventory"
-          subtitle="Configure, add, edit, or remove catalog items"
+          title="Products"
+          subtitle="Add, edit, or remove sarees in your store."
           align="left"
         />
 

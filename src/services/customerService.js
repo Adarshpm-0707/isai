@@ -88,18 +88,18 @@ export const customerService = {
         5000
       );
       if (ordRes?.data && Array.isArray(ordRes.data)) dbOrders = ordRes.data;
-    } catch (e) {}
+    } catch {}
 
     // 3. Local storage fallback (only used if completely offline and database returned nothing)
     let localUsers = [];
     try {
       localUsers = JSON.parse(localStorage.getItem('isai_registered_users') || '[]');
-    } catch (e) {}
+    } catch {}
 
     let localOrders = [];
     try {
       localOrders = JSON.parse(localStorage.getItem('isai_orders') || '[]');
-    } catch (e) {}
+    } catch {}
 
     const customerMap = new Map();
     const adminEmails = new Set();
@@ -288,7 +288,7 @@ export const customerService = {
           localStorage.setItem(DELETED_CUSTOMER_NAMES_KEY, JSON.stringify(list));
         }
       }
-    } catch (e) {}
+    } catch {}
 
     // 2. Remove from local storage users
     try {
@@ -304,7 +304,7 @@ export const customerService = {
         return true;
       });
       localStorage.setItem('isai_registered_users', JSON.stringify(updated));
-    } catch (e) {}
+    } catch {}
 
     // 3. Clear current customer session only if it matches this deleted customer (never touches admin session)
     try {
@@ -316,7 +316,7 @@ export const customerService = {
           localStorage.removeItem(CUSTOMER_CURRENT_USER_KEY);
         }
       }
-    } catch (e) {}
+    } catch {}
 
     // 4. Cloud delete with strict 800ms timeout (never blocks or throws to UI)
     try {
@@ -333,7 +333,7 @@ export const customerService = {
         promises.push(client.from('users').delete().eq('email', email));
       }
       withTimeout(Promise.allSettled(promises), 800).catch(() => {});
-    } catch (e) {}
+    } catch {}
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('isai:customers_updated'));

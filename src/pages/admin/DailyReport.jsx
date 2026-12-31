@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
   ChevronLeft,
@@ -29,8 +30,18 @@ function shiftDateKey(dateKey, deltaDays) {
 
 export default function DailyReport() {
   const { orders, products, loading, fetchData, metrics } = useProfitLoss();
+  const [searchParams] = useSearchParams();
   const todayKey = getLocalDateKey(new Date());
-  const [selectedDate, setSelectedDate] = useState(todayKey);
+  const queryDate = searchParams.get('date');
+  const [selectedDate, setSelectedDate] = useState(
+    queryDate && /^\d{4}-\d{2}-\d{2}$/.test(queryDate) ? queryDate : todayKey
+  );
+
+  useEffect(() => {
+    if (queryDate && /^\d{4}-\d{2}-\d{2}$/.test(queryDate)) {
+      setSelectedDate(queryDate);
+    }
+  }, [queryDate]);
 
   const report = useMemo(
     () => calculateDailyReportForDate(orders, products, selectedDate),

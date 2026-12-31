@@ -3,31 +3,8 @@ import { productService } from './productService';
 import { couponService } from './couponService';
 import { orderService } from './orderService';
 import { sendOrderConfirmationEmails } from './emailNotificationService';
-
-function isValidUUID(str) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(str || ''));
-}
-
-function withTimeout(promise, ms = 2000) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Network request timed out')), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
-function generateUUID() {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    try {
-      return crypto.randomUUID();
-    } catch {}
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-    const r = (Math.random() * 16) | 0,
-      v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
+import { shippingService } from './shippingService';
+import { isValidUUID, withTimeout, generateUUID } from '../utils/asyncHelpers';
 
 function saveCustomerContact(shipping, userId) {
   if (!shipping || (!shipping.email && !shipping.phone && !shipping.name)) return;
@@ -57,17 +34,79 @@ function saveCustomerContact(shipping, userId) {
 }
 
 export const checkoutService = {
-  async checkServiceability(pincode) {
-    const pin = String(pincode || '').trim();
-    const prefix = Number(pin.slice(0, 3));
-    const isKerala = /^\d{6}$/.test(pin) && prefix >= 670 && prefix <= 695 && !/^68255\d$/.test(pin);
-    const label = isKerala ? 'Up to 7 Days (Kerala)' : 'Up to 14 Days (Outside Kerala)';
+  async checkServiceability(pincode, cartItems = []) {
+    const pin = String(pincode || '').replace(/\D/g, '');
+    const isKerala = /^(67|68|69)\d{4}$/.test(pin);
+    const fallbackLabel = 'Estimated by PIN code';
+
+    // Aggregate actual cart parcel weight & dimensions (matching backend shippingProcessor)
+    const items = Array.isArray(cartItems) ? cartItems : [];
+    let weight = 0;
+    let length = 0;
+    let width = 0;
+    let height = 0;
+    for (const item of items) {
+      const prod = item?.product || item || {};
+      const qty = Math.max(1, Number(item?.qty || item?.quantity || 1));
+      weight += (Number(prod.weight ?? item?.weight) > 0 ? Number(prod.weight ?? item?.weight) : 0.25) * qty;
+      length = Math.max(length, Number(prod.length ?? item?.length) > 0 ? Number(prod.length ?? item?.length) : 22);
+      width = Math.max(width, Number(prod.width ?? prod.breadth ?? item?.width) > 0 ? Number(prod.width ?? prod.breadth ?? item?.width) : 18);
+      height += (Number(prod.height ?? item?.height) > 0 ? Number(prod.height ?? item?.height) : 3) * qty;
+    }
+
+    const params = new URLSearchParams({
+      pincode: pin,
+      weight: String(Number((weight > 0 ? weight : 0.25).toFixed(3))),
+      length: String(Number((length > 0 ? length : 22).toFixed(2))),
+      width: String(Number((width > 0 ? width : 18).toFixed(2))),
+      height: String(Number((height > 0 ? height : 3).toFixed(2))),
+    });
+
+    try {
+      const res = await withTimeout(fetch(`/api/shipping/check-eta?${params.toString()}`), 8000);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        const resolvedIsKerala =
+          typeof data.is_kerala === 'boolean' ? data.is_kerala : isKerala;
+        const hasServerCharge =
+          data.delivery_charge !== undefined &&
+          data.delivery_charge !== null &&
+          Number.isFinite(Number(data.delivery_charge));
+        const resolvedCharge = resolvedIsKerala
+          ? 0
+          : hasServerCharge
+          ? Math.max(0, Number(data.delivery_charge))
+          : null;
+        return {
+          available: Boolean(data.serviceable),
+          serviceable: Boolean(data.serviceable),
+          is_kerala: resolvedIsKerala,
+          is_free_shipping: resolvedIsKerala,
+          delivery_charge: resolvedCharge,
+          rate_missing: Boolean(data.serviceable && !resolvedIsKerala && resolvedCharge === null),
+          estimated_days: data.estimated_days
+            ? `${data.estimated_days} ${data.estimated_days === 1 ? 'day' : 'days'}`
+            : fallbackLabel,
+          etd: data.etd || fallbackLabel,
+          courier_name: data.courier_name || data.preferred_courier || 'Shiprocket Courier',
+          pincode: data.pincode || pin,
+          message: data.message || null,
+        };
+      }
+    } catch {
+      // Fallback safely when API unreachable
+    }
+
     return {
       available: true,
-      estimated_days: label,
-      etd: label,
+      serviceable: true,
       is_kerala: isKerala,
-      courier_name: 'Isai Royal Express Delivery',
+      is_free_shipping: isKerala,
+      delivery_charge: isKerala ? 0 : null,
+      rate_missing: !isKerala,
+      estimated_days: fallbackLabel,
+      etd: fallbackLabel,
+      courier_name: isKerala ? 'Ekart Logistics Surface' : 'Isai Royal Express Delivery',
       pincode: pin,
     };
   },
@@ -91,7 +130,7 @@ export const checkoutService = {
     return {
       success: true,
       courier_name: 'Isai Royal Express Delivery',
-      etd: isKerala ? 'Up to 7 Days (Kerala)' : 'Up to 14 Days (Outside Kerala)',
+      etd: isKerala ? 'Estimated by PIN code (Kerala)' : 'Estimated by PIN code',
       estimated_days: isKerala ? 7 : 14,
       is_kerala: isKerala,
       postcode: delivery_postcode,
@@ -131,6 +170,16 @@ export const checkoutService = {
       amount: amountPaise,
       currency,
       receipt,
+      ...(amountOrPayload && typeof amountOrPayload === 'object' && Array.isArray(amountOrPayload.items)
+        ? {
+            items: amountOrPayload.items.map((it) => ({
+              product_id: it?.product_id || it?.product?.id || it?.id,
+              quantity: Math.max(1, Number(it?.quantity || it?.qty || 1)),
+            })),
+          }
+        : {}),
+      ...(amountOrPayload?.coupon_code ? { coupon_code: String(amountOrPayload.coupon_code) } : {}),
+      ...(amountOrPayload?.pincode ? { pincode: String(amountOrPayload.pincode) } : {}),
     };
 
     let shouldTryEdgeFallback = false;
@@ -384,11 +433,14 @@ export const checkoutService = {
       coupon: payload.coupon || (couponCode ? { code: couponCode } : null),
       total: total,
       total_amount: total,
-      paymentMethod:
-        dbInsertPayload.payment_method === 'razorpay'
-          ? 'Razorpay Online (Verified)'
-          : 'Online Payment (Prepaid)',
-      payment_id: payload.razorpayResponse?.razorpay_payment_id || 'PAY_' + Date.now(),
+      paymentMethod: payload.skipRazorpay
+        ? 'Online Payment (Prepaid — Direct Test)'
+        : dbInsertPayload.payment_method === 'razorpay'
+        ? 'Razorpay Online (Verified)'
+        : 'Online Payment (Prepaid)',
+      payment_id:
+        payload.razorpayResponse?.razorpay_payment_id ||
+        (payload.skipRazorpay ? 'DIRECT_TEST_' + Date.now() : 'PAY_' + Date.now()),
       customer_name: shipping.name || '',
       customer_email: shipping.email || '',
       customer_phone: shipping.phone || '',
@@ -399,17 +451,16 @@ export const checkoutService = {
       const existing = orderService.getLocalOrders();
       const filtered = existing.filter((o) => o.id !== orderData.id && o.order_id !== orderData.order_id);
       orderService.saveLocalOrders([orderData, ...filtered]);
-    } catch (e) {}
+    } catch {
+      // Non-fatal local storage error
+    }
 
     // 2. Persist customer contact into customer directory
     saveCustomerContact(shipping, rawUserId || userId);
 
-    // 3. Automatically decrease product stock in inventory
-    try {
-      await productService.deductStockForItems(items);
-    } catch (stockErr) {
-      console.warn('Auto inventory stock deduct notice:', stockErr?.message);
-    }
+    // 3. Optimistically update local product cache ONLY; authoritative DB stock deduction runs server-side
+    //    via deductOrderStock / deduct_order_stock_atomic RPC during /api/orders/confirm-payment.
+    //    (Avoids double-deduction races between browser and backend.)
 
     // 4. Record coupon usage count
     if (couponCode) {
@@ -428,19 +479,55 @@ export const checkoutService = {
         orderData.cloudSyncError = dbErr.message;
       } else {
         orderData.cloudSynced = true;
+        // Trigger server-side payment confirmation, atomic stock deduction & Shiprocket job queue
+        const syncLocalStock = (stockUpdates) => {
+          if (!Array.isArray(stockUpdates) || stockUpdates.length === 0) return;
+          try {
+            const localProds = productService.getLocalProducts();
+            const map = new Map(stockUpdates.map((u) => [String(u.id), Number(u.newStock)]));
+            const next = localProds.map((p) =>
+              map.has(String(p.id)) ? { ...p, stock: map.get(String(p.id)) } : p
+            );
+            localStorage.setItem('isai_tarang_products', JSON.stringify(next));
+            window.dispatchEvent(new CustomEvent('isai:products_updated', { detail: next }));
+          } catch {}
+        };
+
+        if (isSimulated && payload.skipRazorpay) {
+          // Run server stock deduction & Shiprocket queueing in the background for instant redirect
+          shippingService
+            .queueDirectOrderShipment(orderUuid)
+            .then((shipQueue) => {
+              syncLocalStock(shipQueue?.stock_updates);
+            })
+            .catch((shipErr) => {
+              console.warn('[Checkout] Direct test shipping queue notice:', shipErr?.message || shipErr);
+            });
+        } else if (!isSimulated && rzpResp.razorpay_order_id && rzpResp.razorpay_payment_id && rzpResp.razorpay_signature) {
+          shippingService
+            .confirmPaymentAndQueueShipment({
+              razorpay_order_id: rzpResp.razorpay_order_id,
+              razorpay_payment_id: rzpResp.razorpay_payment_id,
+              razorpay_signature: rzpResp.razorpay_signature,
+              db_order_id: orderUuid,
+            })
+            .then((shipQueue) => {
+              syncLocalStock(shipQueue?.stock_updates);
+            })
+            .catch((shipErr) => {
+              console.warn('[Checkout] Shipping queue notice:', shipErr?.message || shipErr);
+            });
+        }
       }
     } catch (err) {
       console.warn('[Checkout] Supabase orders insert notice:', err?.message);
       orderData.cloudSyncError = err?.message || 'Network timeout';
     }
 
-    // 6. Simultaneously dispatch order emails to both Customer and Admin
-    try {
-      const emailResult = await withTimeout(sendOrderConfirmationEmails(orderData), 20000);
-      orderData.emailNotification = emailResult;
-    } catch (mailErr) {
+    // 6. Simultaneously dispatch order emails to both Customer and Admin without blocking redirect
+    sendOrderConfirmationEmails(orderData).catch((mailErr) => {
       console.warn('[Checkout] Order email dispatch notice:', mailErr?.message || mailErr);
-    }
+    });
 
     // 7. Cache and record order locally
     try {

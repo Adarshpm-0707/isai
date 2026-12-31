@@ -204,9 +204,9 @@ export function generateCustomerEmailHtml(order, logoSrc = `cid:${ORDER_EMAIL_LO
                       : ''
                   }
                   <tr>
-                    <td style="font-size: 12px; color: #8E7B6F; padding: 4px 0;">Delivery / Shipping:</td>
-                    <td style="font-size: 12px; color: #8CE280; text-align: right; padding: 4px 0; font-weight: 600;">
-                      FREE Delivery
+                    <td style="font-size: 12px; color: #8E7B6F; padding: 4px 0;">Delivery Charge:</td>
+                    <td style="font-size: 12px; color: ${Number(order?.shipping_fee || 0) > 0 ? '#FFFFFF' : '#8CE280'}; text-align: right; padding: 4px 0; font-weight: 600;">
+                      ${Number(order?.shipping_fee || 0) > 0 ? formatINR(order.shipping_fee) : 'FREE Delivery'}
                     </td>
                   </tr>
                   <tr style="border-top: 1px solid #332219;">

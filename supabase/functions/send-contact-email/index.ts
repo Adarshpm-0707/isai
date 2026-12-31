@@ -1,9 +1,37 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const rateMap = new Map<string, { count: number; resetAt: number }>();
+function checkRate(ip: string, max = 10, windowMs = 60_000): boolean {
+  const now = Date.now();
+  const entry = rateMap.get(ip);
+  if (!entry || now >= entry.resetAt) {
+    rateMap.set(ip, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= max) return false;
+  entry.count += 1;
+  return true;
+}
+
+function getCorsHeaders(req: Request): Record<string, string> {
+  const allowedRaw = (Deno.env.get("ALLOWED_ORIGINS") || "").trim();
+  const origin = req.headers.get("origin") || "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (allowedRaw) {
+    const allowed = allowedRaw.split(",").map((s) => s.trim()).filter(Boolean);
+    if (origin && allowed.includes(origin)) {
+      headers["Access-Control-Allow-Origin"] = origin;
+      headers["Vary"] = "Origin";
+    }
+  } else if (origin) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
+}
 
 function escapeHtml(value: unknown): string {
   return String(value ?? "")
@@ -15,8 +43,22 @@ function escapeHtml(value: unknown): string {
 }
 
 serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ success: false, error: "Method Not Allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!checkRate(ip, 10, 60_000)) {
+    return new Response(JSON.stringify({ success: false, error: "Too many requests." }), {
+      status: 429,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   try {
@@ -100,9 +142,9 @@ serve(async (req: Request) => {
       JSON.stringify({ success: true, adminSent: true, provider: "resend", messageId: data.id }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-  } catch (err: any) {
+  } catch {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || "Failed to send contact email." }),
+      JSON.stringify({ success: false, error: "Unable to send contact email right now." }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

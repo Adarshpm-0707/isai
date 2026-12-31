@@ -1,6 +1,8 @@
 import { getSupabaseClient } from '../lib/supabaseClient';
-import { syncLocalhostData } from './dataSyncService';
 import { productService } from './productService';
+import { shippingService } from './shippingService';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const withTimeout = (promise, ms = 5000) => {
   let timer;
@@ -38,7 +40,7 @@ export function getLocalOrders() {
   return cleaned;
 }
 
-export function saveLocalOrders(orders, replaceAll = false) {
+export function saveLocalOrders(orders) {
   const cleaned = cleanOrders(orders);
   cleaned.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
   try {
@@ -57,21 +59,6 @@ export function saveLocalOrders(orders, replaceAll = false) {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('isai:orders_updated', { detail: cleaned }));
   }
-}
-
-// Fetch orders from the unified backend server API
-async function fetchServerOrders() {
-  if (typeof window === 'undefined') return [];
-  try {
-    const res = await withTimeout(fetch('/api/orders'), 2500);
-    if (res && res.ok) {
-      const json = await res.json();
-      if (json && Array.isArray(json.orders)) {
-        return json.orders;
-      }
-    }
-  } catch {}
-  return [];
 }
 
 export const orderService = {
@@ -120,10 +107,12 @@ export const orderService = {
       const loEmail = (lo.customer_email || lo.shipping_address?.email || lo.profiles?.email || '').toLowerCase().trim();
       const loName = (lo.customer_name || lo.shipping_address?.name || '').toLowerCase().trim();
       const loPhone = (lo.customer_phone || lo.shipping_address?.phone || '').replace(/\D/g, '');
+      const loAwb = String(lo.shiprocket_awb || lo.tracking_id || lo.trackingId || '').toLowerCase().trim();
 
-      // Direct search query match (Order ID, Email, Phone)
+      // Direct search query match (Order ID, AWB Code, Email, Phone)
       if (targetQ) {
         if (loId.includes(targetQ) || loOrderId.includes(targetQ)) return true;
+        if (loAwb && loAwb.includes(targetQ)) return true;
         if (loEmail && loEmail.includes(targetQ)) return true;
         if (targetQ.replace(/\D/g, '') && loPhone && loPhone.includes(targetQ.replace(/\D/g, ''))) return true;
       }
@@ -205,16 +194,17 @@ export const orderService = {
       updated_at: new Date().toISOString(),
     };
     if (trackingId) {
-      updates.shiprocket_order_id = trackingId;
+      const cleanAwb = String(trackingId).trim();
+      updates.shiprocket_awb = cleanAwb;
+      updates.shiprocket_tracking_url = `https://shiprocket.co/tracking/${encodeURIComponent(cleanAwb)}`;
     }
 
-    // 1. Update Supabase
+    // 1. Update Supabase (safe parameterized eq() — no .or() filter interpolation)
     try {
+      const ref = String(orderId || '').trim();
+      const baseQuery = getSupabaseClient().from('orders').update(updates);
       await withTimeout(
-        getSupabaseClient()
-          .from('orders')
-          .update(updates)
-          .or(`id.eq.${orderId},order_id.eq.${orderId}`),
+        UUID_REGEX.test(ref) ? baseQuery.eq('id', ref) : baseQuery.eq('order_id', ref),
         5000
       );
     } catch (e) {
@@ -256,24 +246,26 @@ export const orderService = {
   },
 
   async deleteOrder(orderOrId) {
-    if (!orderOrId) return false;
+    if (!orderOrId) return { deleted: false };
     const id = typeof orderOrId === 'object' ? orderOrId.id : orderOrId;
     const order_id = typeof orderOrId === 'object' ? (orderOrId.order_id || orderOrId.orderId) : null;
 
-    // 1. Delete from Supabase
-    try {
-      const targetQuery = id && order_id
-        ? `id.eq.${id},order_id.eq.${order_id}`
-        : id
-        ? `id.eq.${id}`
-        : `order_id.eq.${order_id}`;
+    let result = { deleted: true, shiprocket_cancelled: false, note: null };
 
-      await withTimeout(
-        getSupabaseClient().from('orders').delete().or(targetQuery),
+    // 1. Delete via backend API so Shiprocket order is cancelled and stock restored atomically
+    if (id && UUID_REGEX.test(String(id))) {
+      result = await shippingService.deleteOrderWithShiprocket(String(id));
+    } else if (id || order_id) {
+      // Legacy local/non-UUID row fallback using parameterized eq()
+      const ref = String(order_id || id).trim();
+      const baseDelete = getSupabaseClient().from('orders').delete();
+      const { error } = await withTimeout(
+        UUID_REGEX.test(ref) ? baseDelete.eq('id', ref) : baseDelete.eq('order_id', ref),
         5000
       );
-    } catch (err) {
-      console.warn('Supabase order delete error:', err?.message);
+      if (error) {
+        throw new Error(error.message || 'Failed to delete order');
+      }
     }
 
     // 2. Remove from local storage
@@ -285,6 +277,6 @@ export const orderService = {
     });
     saveLocalOrders(updated, true);
 
-    return true;
+    return result;
   },
 };

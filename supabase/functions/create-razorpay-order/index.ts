@@ -1,189 +1,260 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+function getCorsHeaders(req: Request): Record<string, string> {
+  const allowedRaw = (Deno.env.get("ALLOWED_ORIGINS") || "").trim();
+  const origin = req.headers.get("origin") || "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (allowedRaw) {
+    const allowed = allowedRaw.split(",").map((s) => s.trim()).filter(Boolean);
+    if (origin && allowed.includes(origin)) {
+      headers["Access-Control-Allow-Origin"] = origin;
+      headers["Vary"] = "Origin";
+    }
+  } else if (origin) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
+}
 
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+const OUTSIDE_KERALA_DELIVERY_MARKUP = 10;
+
+function isKeralaPincode(pin: string): boolean {
+  return /^(67|68|69)\d{4}$/.test(pin);
+}
+
+async function computeOutsideKeralaCharge(pincode: string, weight: number, length: number, breadth: number, height: number): Promise<number> {
+  const email = Deno.env.get("SHIPROCKET_EMAIL");
+  const password = Deno.env.get("SHIPROCKET_PASSWORD");
+  if (!email || !password) {
+    throw new Error("SHIPPING_UNAVAILABLE");
+  }
+  const authRes = await fetch("https://apiv2.shiprocket.in/v1/external/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
   });
+  const authData = await authRes.json().catch(() => ({}));
+  if (!authRes.ok || !authData?.token) throw new Error("SHIPPING_UNAVAILABLE");
+
+  const pickup = Deno.env.get("SHIPROCKET_PICKUP_POSTCODE") || "670004";
+  const params = new URLSearchParams({
+    pickup_postcode: pickup,
+    delivery_postcode: pincode,
+    weight: String(weight),
+    length: String(length),
+    breadth: String(breadth),
+    height: String(height),
+    cod: "0",
+  });
+  const sRes = await fetch(`https://apiv2.shiprocket.in/v1/external/courier/serviceability/?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${authData.token}` },
+  });
+  const sData = await sRes.json().catch(() => ({}));
+  const list = Array.isArray(sData?.data?.available_courier_companies) ? sData.data.available_courier_companies : [];
+  const eligible = list.filter((c: any) => c && c.blocked !== 1 && c.blocked !== true && Number(c.courier_company_id) > 0);
+  if (eligible.length === 0) throw new Error("PIN_UNSERVICEABLE");
+  const preferredId = Number(Deno.env.get("SHIPROCKET_COURIER_ID") || 54);
+  const preferredName = (Deno.env.get("SHIPROCKET_COURIER_NAME") || "Ekart Logistics Surface").trim().toLowerCase();
+  const ekart = eligible.find((c: any) => {
+    const isSurface = c?.is_surface !== false && !String(c?.courier_name || "").toLowerCase().includes(" air");
+    return isSurface && (Number(c.courier_company_id) === preferredId || String(c.courier_name || "").trim().toLowerCase() === preferredName);
+  });
+  const chosen = ekart || eligible.sort((a: any, b: any) => Number(a.rate ?? a.freight_charge ?? 999999) - Number(b.rate ?? b.freight_charge ?? 999999))[0];
+  const baseRate = Number(chosen?.rate ?? chosen?.freight_charge ?? 0);
+  if (!Number.isFinite(baseRate) || baseRate <= 0) throw new Error("SHIPPING_UNAVAILABLE");
+  return Math.ceil(baseRate + OUTSIDE_KERALA_DELIVERY_MARKUP);
 }
 
 serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
+  const corsHeaders = getCorsHeaders(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-  if (req.method !== "POST") {
-    return jsonResponse({ error: "Method Not Allowed" }, 405);
-  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method Not Allowed" }, 405);
 
   try {
     const razorpayKeyId = Deno.env.get("RAZORPAY_KEY_ID")?.trim() || "";
     const razorpayKeySecret = Deno.env.get("RAZORPAY_KEY_SECRET")?.trim() || "";
-
     if (!razorpayKeyId || !razorpayKeySecret) {
-      return jsonResponse(
-        { error: "Razorpay credentials are not configured in Supabase Edge Function secrets." },
-        500
-      );
+      return json({ error: "Razorpay credentials are not configured." }, 500);
     }
 
     const body = await req.json();
-    const { items, shipping_address, coupon_id, amount, currency = "INR", receipt } = body ?? {};
+    const { items, shipping_address, coupon_id, currency = "INR", receipt } = body ?? {};
+    if (!Array.isArray(items) || items.length === 0) {
+      return json({ error: "Order items are required to verify payment amount." }, 400);
+    }
 
-    let amountInPaise = 0;
-    let normalizedCurrency = String(currency || "INR").trim().toUpperCase();
-    let orderReceipt = String(receipt || `rcpt_${Date.now()}`).trim().slice(0, 40);
+    const normalizedCurrency = String(currency || "INR").trim().toUpperCase();
+    if (normalizedCurrency !== "INR") {
+      return json({ error: "Only INR payments are supported." }, 400);
+    }
 
-    let supabaseClient: any = null;
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+    );
+
     let userId: string | null = null;
-    let validatedItems: any[] | null = null;
+    const authHeader = req.headers.get("Authorization");
+    if (authHeader?.startsWith("Bearer ")) {
+      const token = authHeader.slice(7).trim();
+      const { data: { user } } = await supabaseClient.auth.getUser(token);
+      if (user) userId = user.id;
+    }
+
+    const productIds = Array.from(new Set(items.map((i: any) => String(i?.product_id || "").trim()).filter(Boolean)));
+    const { data: dbProducts, error: prodErr } = await supabaseClient
+      .from("products")
+      .select("id, name, price, discount_price, stock, weight, length, width, height")
+      .in("id", productIds);
+
+    if (prodErr || !dbProducts) {
+      return json({ error: "Failed to load products." }, 500);
+    }
+    const byId = new Map(dbProducts.map((p: any) => [String(p.id), p]));
+
     let subtotal = 0;
-    let shippingFee = 0;
+    let totalWeight = 0;
+    let maxLength = 0;
+    let maxWidth = 0;
+    let totalHeight = 0;
+    const qtyByProd = new Map<string, number>();
+    const validatedItems: any[] = [];
+
+    for (const item of items) {
+      const pid = String(item?.product_id || "").trim();
+      const qty = Number(item?.qty ?? item?.quantity ?? 0);
+      if (!Number.isInteger(qty) || qty <= 0 || qty > 100) {
+        return json({ error: "Invalid item quantity." }, 400);
+      }
+      const prod = byId.get(pid);
+      if (!prod) return json({ error: "Product not found." }, 404);
+      const aggQty = (qtyByProd.get(pid) || 0) + qty;
+      qtyByProd.set(pid, aggQty);
+      if (Number(prod.stock || 0) < aggQty) {
+        return json({ error: `Insufficient stock for ${prod.name}.` }, 409);
+      }
+      const unitPrice = Number(prod.discount_price) > 0 ? Number(prod.discount_price) : Number(prod.price || 0);
+      if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+        return json({ error: `Invalid price for ${prod.name}.` }, 400);
+      }
+      subtotal += unitPrice * qty;
+      totalWeight += (Number(prod.weight) > 0 ? Number(prod.weight) : 0.25) * qty;
+      maxLength = Math.max(maxLength, Number(prod.length) > 0 ? Number(prod.length) : 22);
+      maxWidth = Math.max(maxWidth, Number(prod.width) > 0 ? Number(prod.width) : 18);
+      totalHeight += (Number(prod.height) > 0 ? Number(prod.height) : 3) * qty;
+      validatedItems.push({ product_id: prod.id, name: prod.name, qty, size: item.size || null, price: unitPrice });
+    }
+
     let discountAmount = 0;
-    let totalAmount = 0;
+    let validatedCouponId: string | null = null;
+    if (coupon_id) {
+      const { data: coupon } = await supabaseClient
+        .from("coupons")
+        .select("id, type, value, min_order_amount, max_uses, used_count, is_active, expires_at")
+        .eq("id", coupon_id)
+        .eq("is_active", true)
+        .maybeSingle();
 
-    if (Array.isArray(items) && items.length > 0) {
-      // Server-validated cart flow (existing database schema)
-      supabaseClient = createClient(
-        Deno.env.get("SUPABASE_URL") ?? "",
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
-      );
-
-      const authHeader = req.headers.get("Authorization");
-      if (authHeader) {
-        const token = authHeader.replace("Bearer ", "");
-        const { data: { user } } = await supabaseClient.auth.getUser(token);
-        if (user) userId = user.id;
-      }
-
-      const productIds = items.map((i: any) => i.product_id);
-      const { data: dbProducts, error: prodErr } = await supabaseClient
-        .from("products")
-        .select("id, name, price, discount_price, stock")
-        .in("id", productIds);
-
-      if (prodErr || !dbProducts) {
-        return jsonResponse({ error: "Error fetching products from database" }, 500);
-      }
-
-      validatedItems = [];
-      for (const item of items) {
-        const prod = dbProducts.find((p: any) => p.id === item.product_id);
-        if (!prod) return jsonResponse({ error: `Product ${item.product_id} not found` }, 400);
-        if (prod.stock < item.qty) {
-          return jsonResponse({ error: `Insufficient stock for ${prod.name}` }, 400);
+      if (coupon) {
+        const notExpired = !coupon.expires_at || new Date(coupon.expires_at).getTime() > Date.now();
+        const meetsMin = subtotal >= Number(coupon.min_order_amount || 0);
+        const hasQuota = !coupon.max_uses || Number(coupon.used_count || 0) < Number(coupon.max_uses);
+        let notUsedByUser = true;
+        if (userId) {
+          const { data: used } = await supabaseClient
+            .from("coupon_usage")
+            .select("id")
+            .eq("coupon_id", coupon.id)
+            .eq("user_id", userId)
+            .maybeSingle();
+          if (used) notUsedByUser = false;
         }
-        const unitPrice = prod.discount_price ?? prod.price;
-        subtotal += Number(unitPrice) * item.qty;
-        validatedItems.push({
-          product_id: prod.id,
-          name: prod.name,
-          qty: item.qty,
-          size: item.size || null,
-          price: unitPrice,
-        });
-      }
-
-      if (coupon_id) {
-        const { data: coupon } = await supabaseClient
-          .from("coupons")
-          .select("*")
-          .eq("id", coupon_id)
-          .eq("is_active", true)
-          .single();
-
-        if (coupon) {
-          if (coupon.type === "percentage") {
-            discountAmount = (subtotal * coupon.value) / 100;
-          } else {
-            discountAmount = Number(coupon.value);
-          }
+        if (notExpired && meetsMin && hasQuota && notUsedByUser) {
+          discountAmount = coupon.type === "percentage"
+            ? (subtotal * Number(coupon.value || 0)) / 100
+            : Number(coupon.value || 0);
+          discountAmount = Math.min(subtotal, Math.max(0, Number(discountAmount.toFixed(2))));
+          validatedCouponId = coupon.id;
         }
       }
-
-      shippingFee = subtotal > 1000 ? 0 : 50;
-      totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
-      amountInPaise = Math.round(totalAmount * 100);
-    } else {
-      // Direct order creation flow: { amount (paise), currency, receipt }
-      amountInPaise = Number(amount);
     }
 
-    if (!Number.isFinite(amountInPaise) || !Number.isInteger(amountInPaise) || amountInPaise < 100) {
-      return jsonResponse(
-        { error: "Invalid amount. Amount must be an integer of at least 100 paise (INR 1.00)." },
-        400
-      );
+    const pin = String(shipping_address?.pincode || body?.pincode || "").replace(/\D/g, "");
+    let shippingFee = 0;
+    if (pin && !isKeralaPincode(pin)) {
+      try {
+        shippingFee = await computeOutsideKeralaCharge(
+          pin,
+          Number(totalWeight.toFixed(3)),
+          Number(maxLength.toFixed(2)),
+          Number(maxWidth.toFixed(2)),
+          Number(totalHeight.toFixed(2))
+        );
+      } catch (shipErr: any) {
+        return json(
+          { error: shipErr?.message === "PIN_UNSERVICEABLE" ? "Delivery unavailable for this PIN code." : "Unable to calculate delivery charge right now." },
+          shipErr?.message === "PIN_UNSERVICEABLE" ? 400 : 503
+        );
+      }
     }
 
-    if (!/^[A-Z]{3}$/.test(normalizedCurrency)) {
-      return jsonResponse(
-        { error: "Invalid currency code. Expected a 3-letter ISO currency code (e.g. INR)." },
-        400
-      );
+    const totalAmount = Number(Math.max(0, subtotal - discountAmount + shippingFee).toFixed(2));
+    const amountInPaise = Math.round(totalAmount * 100);
+    if (!Number.isInteger(amountInPaise) || amountInPaise < 100) {
+      return json({ error: "Minimum payable amount is INR 1.00." }, 400);
     }
 
+    const orderReceipt = String(receipt || `rcpt_${Date.now()}`).trim().slice(0, 40);
     const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Basic ${btoa(`${razorpayKeyId}:${razorpayKeySecret}`)}`,
       },
-      body: JSON.stringify({
-        amount: amountInPaise,
-        currency: normalizedCurrency,
-        receipt: orderReceipt,
-      }),
+      body: JSON.stringify({ amount: amountInPaise, currency: "INR", receipt: orderReceipt }),
     });
-
     const rzpData = await rzpRes.json().catch(() => ({}));
-    if (!rzpRes.ok) {
-      const description = rzpData?.error?.description || "Failed to create Razorpay order";
-      const isAuthFailure =
-        rzpRes.status === 401 ||
-        /authentication failed|unauthorized|invalid.*api.*key/i.test(description);
-      return jsonResponse({ error: description }, isAuthFailure ? 401 : 500);
+    if (!rzpRes.ok || !rzpData?.id) {
+      return json({ error: "Unable to initialize Razorpay order." }, rzpRes.status === 401 ? 401 : 502);
     }
 
-    let dbOrderId: string | null = null;
-    if (supabaseClient && validatedItems) {
-      const { data: dbOrder, error: orderErr } = await supabaseClient
-        .from("orders")
-        .insert({
-          user_id: userId,
-          items: validatedItems,
-          subtotal,
-          shipping_fee: shippingFee,
-          discount_amount: discountAmount,
-          total: totalAmount,
-          payment_method: "razorpay",
-          status: "pending",
-          shipping_address,
-          coupon_id: coupon_id || null,
-          razorpay_order_id: rzpData.id,
-        })
-        .select()
-        .single();
+    const { data: dbOrder, error: orderErr } = await supabaseClient
+      .from("orders")
+      .insert({
+        user_id: userId,
+        items: validatedItems,
+        subtotal,
+        shipping_fee: shippingFee,
+        discount_amount: discountAmount,
+        total: totalAmount,
+        payment_method: "prepaid",
+        status: "pending",
+        shipping_address,
+        coupon_id: validatedCouponId,
+        razorpay_order_id: rzpData.id,
+      })
+      .select("id")
+      .single();
 
-      if (orderErr) {
-        return jsonResponse({ error: orderErr.message }, 500);
-      }
-      dbOrderId = dbOrder?.id || null;
+    if (orderErr) {
+      return json({ error: "Failed to create pending order." }, 500);
     }
 
-    return jsonResponse({
+    return json({
       order_id: rzpData.id,
       amount: rzpData.amount,
-      currency: rzpData.currency || normalizedCurrency,
-      ...(dbOrderId ? { db_order_id: dbOrderId } : {}),
+      currency: "INR",
+      db_order_id: dbOrder?.id || null,
     });
-  } catch (err: any) {
-    return jsonResponse({ error: err?.message || "Failed to create Razorpay order" }, 500);
+  } catch {
+    return json({ error: "Failed to create Razorpay order." }, 500);
   }
 });

@@ -1,5 +1,7 @@
-import React, { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect } from 'react';
+import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import useAuth from '../hooks/useAuth';
+import { consumePostLoginRedirect, peekPostLoginRedirect } from '../utils/authRedirect';
 import Layout from '../components/layout/Layout';
 import ProtectedRoute from '../components/reusable/ProtectedRoute';
 import AdminRoute from '../components/reusable/AdminRoute';
@@ -36,19 +38,43 @@ const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
 const AdminProfile = lazy(() => import('../pages/admin/AdminProfile'));
 const ManageProducts = lazy(() => import('../pages/admin/ManageProducts'));
 const AddEditProduct = lazy(() => import('../pages/admin/AddEditProduct'));
-const ManageOrders = lazy(() => import('../pages/admin/ManageOrders'));
+const OrdersShippingHub = lazy(() => import('../pages/admin/OrdersShippingHub'));
+const AdminOrderDetails = lazy(() => import('../pages/admin/AdminOrderDetails'));
 const ManageCategories = lazy(() => import('../pages/admin/ManageCategories'));
 const ManageReviews = lazy(() => import('../pages/admin/ManageReviews'));
 const ManageCustomers = lazy(() => import('../pages/admin/ManageCustomers'));
 const ManageInventory = lazy(() => import('../pages/admin/ManageInventory'));
 const ProfitLoss = lazy(() => import('../pages/admin/ProfitLoss'));
 const DailyReport = lazy(() => import('../pages/admin/DailyReport'));
+const DateWiseReport = lazy(() => import('../pages/admin/DateWiseReport'));
+const ReportsHub = lazy(() => import('../pages/admin/ReportsHub'));
 const PaymentSettings = lazy(() => import('../pages/admin/PaymentSettings'));
 const ActivityLogs = lazy(() => import('../pages/admin/ActivityLogs'));
+
+function PostLoginRedirectHandler() {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (loading || !user) return;
+    if (location.pathname.startsWith('/admin')) return;
+    const pending = peekPostLoginRedirect();
+    if (pending && location.pathname !== '/login') {
+      const target = consumePostLoginRedirect();
+      if (target && location.pathname !== target) {
+        navigate(target, { replace: true });
+      }
+    }
+  }, [user, loading, location.pathname, navigate]);
+
+  return null;
+}
 
 export default function AppRoutes() {
   return (
     <Suspense fallback={<Loader fullPage />}>
+      <PostLoginRedirectHandler />
       <Routes>
         {/* Admin Login & Signup outside Layout */}
         <Route path="/admin/login" element={<AdminLogin />} />
@@ -68,10 +94,14 @@ export default function AppRoutes() {
           <Route path="/admin/products" element={<ManageProducts />} />
           <Route path="/admin/products/new" element={<AddEditProduct />} />
           <Route path="/admin/products/edit/:id" element={<AddEditProduct />} />
-          <Route path="/admin/orders" element={<ManageOrders />} />
+          <Route path="/admin/orders" element={<OrdersShippingHub defaultTab="orders" />} />
+          <Route path="/admin/orders/:orderId" element={<AdminOrderDetails />} />
+          <Route path="/admin/shipping" element={<OrdersShippingHub defaultTab="shipping" />} />
           <Route path="/admin/inventory" element={<ManageInventory />} />
+          <Route path="/admin/reports" element={<ReportsHub />} />
           <Route path="/admin/profit-loss" element={<ProfitLoss />} />
           <Route path="/admin/daily-report" element={<DailyReport />} />
+          <Route path="/admin/date-wise-report" element={<DateWiseReport />} />
           <Route path="/admin/categories" element={<ManageCategories />} />
           <Route path="/admin/reviews" element={<ManageReviews />} />
           <Route path="/admin/payment-settings" element={<PaymentSettings />} />

@@ -3,8 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ShoppingBag, Heart, Star, Check, Zap, Sparkles, Truck } from 'lucide-react';
 import useCart from '../../hooks/useCart';
+import useAuth from '../../hooks/useAuth';
 import useWishlist from '../../hooks/useWishlist';
 import { getProductImage } from '../../utils/productHelpers';
+import { savePostLoginRedirect, savePendingBuyNow } from '../../utils/authRedirect';
 
 export default function ProductCard({
   product,
@@ -15,6 +17,7 @@ export default function ProductCard({
 }) {
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { user } = useAuth();
 
   // Safe wishlist integration
   let wishlist = null;
@@ -76,7 +79,15 @@ export default function ProductCard({
     e.stopPropagation();
     if (product.stock <= 0) return;
     addToCart(product, 1);
-    navigate('/cart');
+    if (user) {
+      navigate('/checkout');
+    } else {
+      savePendingBuyNow({ product, quantity: 1, size: null });
+      savePostLoginRedirect('/checkout');
+      navigate('/login', {
+        state: { from: { pathname: '/checkout' }, reason: 'buy_now' },
+      });
+    }
   };
 
   const isLiked = wishlist?.isInWishlist ? wishlist.isInWishlist(product?.id) : localLiked;

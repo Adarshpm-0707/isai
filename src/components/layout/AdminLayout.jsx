@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
 import useAdminAuth from "../../hooks/useAdminAuth";
 import {
@@ -14,18 +15,33 @@ import {
   Shield,
   User,
   Boxes,
-  TrendingUp,
-  CalendarDays,
+  BarChart3,
   Star,
 } from "lucide-react";
 import logoImg from "../../assets/isai_logo.png";
+import AdminThemeToggle from "../admin/AdminThemeToggle";
+import "../../styles/adminTheme.css";
+import "../../styles/adminSimpleUi.css";
+
+const ADMIN_THEME_KEY = "isai_admin_theme";
+
+function readInitialAdminTheme() {
+  try {
+    const saved = localStorage.getItem(ADMIN_THEME_KEY);
+    return saved === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
 
 export default function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { adminUser, adminProfile, adminLogout } = useAdminAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [theme, setTheme] = useState(readInitialAdminTheme);
   const mainRef = useRef(null);
+  const isLight = theme === "light";
 
   useEffect(() => {
     if (mainRef.current) {
@@ -33,15 +49,48 @@ export default function AdminLayout() {
     }
   }, [location.pathname]);
 
+  // Mirror admin theme onto <html> while inside AdminLayout (keeps storefront untouched)
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-admin-theme", theme);
+    try {
+      localStorage.setItem(ADMIN_THEME_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+    return () => {
+      root.removeAttribute("data-admin-theme");
+    };
+  }, [theme]);
+
+  const handleToggleTheme = (coords) => {
+    const next = theme === "light" ? "dark" : "light";
+    const root = document.documentElement;
+    if (coords && Number.isFinite(coords.x) && Number.isFinite(coords.y)) {
+      root.style.setProperty("--theme-toggle-x", `${coords.x}px`);
+      root.style.setProperty("--theme-toggle-y", `${coords.y}px`);
+    }
+
+    if (typeof document.startViewTransition === "function") {
+      document.startViewTransition(() => {
+        flushSync(() => {
+          root.setAttribute("data-admin-theme", next);
+          setTheme(next);
+        });
+      });
+    } else {
+      setTheme(next);
+    }
+  };
+
   const navigationItems = [
     { name: "Dashboard", path: "/admin", icon: LayoutDashboard },
     { name: "Admin Profile", path: "/admin/profile", icon: User },
     { name: "Customers", path: "/admin/customers", icon: Users },
     { name: "Products", path: "/admin/products", icon: ShoppingBag },
-    { name: "Orders Management", path: "/admin/orders", icon: Package },
+    { name: "Orders & Shipping", path: "/admin/orders", icon: Package },
     { name: "Inventory & Stock", path: "/admin/inventory", icon: Boxes },
-    { name: "Profit & Loss", path: "/admin/profit-loss", icon: TrendingUp },
-    { name: "Daily Report", path: "/admin/daily-report", icon: CalendarDays },
+    { name: "Reports", path: "/admin/reports", icon: BarChart3 },
     { name: "Categories", path: "/admin/categories", icon: FolderTree },
     { name: "Customer Reviews", path: "/admin/reviews", icon: Star },
   ];
@@ -57,18 +106,34 @@ export default function AdminLayout() {
 
   const isActive = (path) => {
     if (path === "/admin") return location.pathname === "/admin";
+    if (path === "/admin/orders") {
+      return ["/admin/orders", "/admin/shipping"].some((p) =>
+        location.pathname.startsWith(p)
+      );
+    }
+    if (path === "/admin/reports") {
+      return [
+        "/admin/reports",
+        "/admin/daily-report",
+        "/admin/date-wise-report",
+        "/admin/profit-loss",
+      ].some((p) => location.pathname.startsWith(p));
+    }
     return location.pathname.startsWith(path);
   };
 
   return (
-    <div className="min-h-screen bg-[#090B10] flex text-[#F5E6BE] font-sans antialiased">
+    <div
+      data-admin-theme={theme}
+      className="admin-shell min-h-screen bg-[#090B10] flex text-[#F5E6BE] font-sans antialiased"
+    >
       
       {/* ─── DESKTOP SIDEBAR (Visible on laptop/desktop: lg and up) ─── */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col fixed inset-y-0 z-30 bg-[#0D1017] border-r border-[#D4AF37]/20 shadow-2xl">
         
         {/* Brand Header */}
         <div className="h-16 flex items-center gap-3 px-5 border-b border-[#D4AF37]/20 bg-[#090B10] shrink-0">
-          <img src={logoImg} alt="Isaitarang Logo" className="h-9 w-auto object-contain" />
+          <img src={logoImg} alt="Isaitarang Logo" className="admin-brand-logo h-9 w-auto object-contain" />
           <div className="min-w-0">
             <h2 className="font-sans text-xs font-bold text-[#FFFFFF] uppercase tracking-wider leading-none truncate">
               Isaitarang
@@ -102,7 +167,8 @@ export default function AdminLayout() {
         </nav>
 
         {/* Sidebar Footer Quick Links */}
-        <div className="p-3.5 border-t border-[#D4AF37]/20 space-y-1.5 bg-[#090B10] text-xs">
+        <div className="p-3.5 border-t border-[#D4AF37]/20 space-y-2 bg-[#090B10] text-xs">
+          <AdminThemeToggle isLight={isLight} onToggle={handleToggleTheme} />
           <Link
             to="/"
             target="_blank"
@@ -132,7 +198,7 @@ export default function AdminLayout() {
           <div className="relative flex-1 max-w-xs sm:max-w-sm w-full bg-[#0D1017] border-r border-[#D4AF37]/25 flex flex-col z-50 shadow-2xl">
             <div className="p-4 flex items-center justify-between border-b border-[#D4AF37]/20 bg-[#090B10]">
               <div className="flex items-center gap-2.5">
-                <img src={logoImg} alt="Logo" className="h-8 w-auto object-contain" />
+                <img src={logoImg} alt="Logo" className="admin-brand-logo h-8 w-auto object-contain" />
                 <div>
                   <span className="font-bold text-xs uppercase text-[#FFFFFF] block leading-none">Isaitarang</span>
                   <span className="text-[9px] uppercase tracking-wider text-[#DFC18A] font-semibold">Admin Panel</span>
@@ -168,6 +234,7 @@ export default function AdminLayout() {
               })}
             </nav>
             <div className="p-4 border-t border-[#D4AF37]/20 space-y-2 bg-[#090B10]">
+              <AdminThemeToggle isLight={isLight} onToggle={handleToggleTheme} />
               <Link
                 to="/"
                 onClick={() => setMobileOpen(false)}

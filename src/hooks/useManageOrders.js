@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getSupabaseClient } from '../lib/supabaseClient';
 import { orderService } from '../services/orderService';
 import { adminLogService } from '../services/adminLogService';
+import { shippingService } from '../services/shippingService';
 import {
   exportOrdersToCSV,
   printOrdersPdfReport,
@@ -20,11 +21,12 @@ export function useManageOrders() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [newStatus, setNewStatus] = useState('pending');
   const [trackingId, setTrackingId] = useState('');
+  const [deletingId, setDeletingId] = useState(null);
   const [feedback, setFeedback] = useState(null);
 
   const showNotification = useCallback((msg, type = 'success') => {
     setFeedback({ msg, type });
-    setTimeout(() => setFeedback(null), 4000);
+    setTimeout(() => setFeedback(null), type === 'error' ? 8000 : 5000);
   }, []);
 
   const fetchOrders = useCallback(async () => {
@@ -93,19 +95,23 @@ export function useManageOrders() {
   }, [fetchOrders]);
 
   const handleDeleteOrder = async (orderOrId) => {
-    if (!orderOrId) return;
+    if (!orderOrId || deletingId) return;
     const order = typeof orderOrId === 'object'
       ? orderOrId
       : (orders.find((o) => o.id === orderOrId || o.order_id === orderOrId) || { id: orderOrId });
     const orderId = order.id || order.order_id || orderOrId;
     const displayId = order.order_id || String(orderId).slice(0, 10);
-    if (!window.confirm(`Are you sure you want to permanently delete order #${displayId}?`)) {
+    if (!window.confirm(`Permanently delete order #${displayId}?\n\nThis will also cancel it on Shiprocket (moving it out of Orders → New) and restore product stock.`)) {
       return;
     }
 
+    setDeletingId(orderId);
     try {
-      await orderService.deleteOrder(order);
-      adminLogService.logAction('DELETE_ORDER', 'orders', orderId, {}).catch(() => {});
+      const res = await orderService.deleteOrder(order);
+      adminLogService.logAction('DELETE_ORDER', 'orders', orderId, {
+        shiprocket_cancelled: Boolean(res?.shiprocket_cancelled),
+        shiprocket_order_id: res?.shiprocket_order_id || null,
+      }).catch(() => {});
       setOrders((prev) =>
         prev.filter(
           (o) =>
@@ -125,17 +131,19 @@ export function useManageOrders() {
         setModalOpen(false);
         setSelectedOrder(null);
       }
-      showNotification(`Order #${displayId} deleted successfully`);
+      showNotification(res?.note || `Order #${displayId} deleted successfully`);
     } catch (err) {
       console.error('Delete order error:', err);
       showNotification(err.message || 'Failed to delete order', 'error');
+    } finally {
+      setDeletingId(null);
     }
   };
 
   const handleOpenModal = (order) => {
     setSelectedOrder(order);
     setNewStatus(order.status || 'pending');
-    setTrackingId(order.shiprocket_order_id || '');
+    setTrackingId(order.shiprocket_awb || '');
     setModalOpen(true);
   };
 
@@ -163,10 +171,14 @@ export function useManageOrders() {
       orderService.saveLocalOrders(updated);
       setOrders(updated);
 
+      const prevStatus = String(order.status || '').toLowerCase();
       await orderService.updateOrderStatus(orderId, updatedStatus);
       adminLogService.logAction('UPDATE_ORDER_STATUS', 'orders', orderId, {
         status: updatedStatus,
       }).catch(() => {});
+      if (prevStatus !== String(updatedStatus || '').toLowerCase() && order.id) {
+        shippingService.notifyOrderStatus(order.id, updatedStatus).catch(() => {});
+      }
       showNotification(`Order #${displayId} updated to ${updatedStatus.toUpperCase()}`);
     } catch (err) {
       console.warn('Quick status update notice:', err);
@@ -188,7 +200,17 @@ export function useManageOrders() {
           const orderIdMatch = (o.order_id && String(o.order_id).toLowerCase().trim() === targetKey) ||
                                (o.orderId && String(o.orderId).toLowerCase().trim() === targetKey);
           return idMatch || orderIdMatch
-            ? { ...o, status: newStatus, shiprocket_order_id: trackingId, updated_at: new Date().toISOString() }
+            ? {
+                ...o,
+                status: newStatus,
+                ...(trackingId
+                  ? {
+                      shiprocket_awb: String(trackingId).trim(),
+                      shiprocket_tracking_url: `https://shiprocket.co/tracking/${encodeURIComponent(String(trackingId).trim())}`,
+                    }
+                  : {}),
+                updated_at: new Date().toISOString(),
+              }
             : o;
         });
         orderService.saveLocalOrders(updated);
@@ -197,12 +219,16 @@ export function useManageOrders() {
         // Fallback silently
       }
 
+      const prevStatus = String(selectedOrder.status || '').toLowerCase();
       try {
         await orderService.updateOrderStatus(orderId, newStatus, trackingId);
         await adminLogService.logAction('UPDATE_ORDER_STATUS', 'orders', orderId, {
           status: newStatus,
           tracking_id: trackingId,
         });
+        if (prevStatus !== String(newStatus || '').toLowerCase() && selectedOrder.id) {
+          shippingService.notifyOrderStatus(selectedOrder.id, newStatus).catch(() => {});
+        }
       } catch (cloudErr) {
         console.warn('Cloud status update notice (updated locally):', cloudErr.message);
       }
@@ -272,6 +298,7 @@ export function useManageOrders() {
     trackingId,
     setTrackingId,
     feedback,
+    deletingId,
     filteredOrders,
     stats,
     handleDeleteOrder,

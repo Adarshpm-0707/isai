@@ -5,6 +5,7 @@ import { productService } from '../services/productService';
 import { adminLogService } from '../services/adminLogService';
 import { normalizeSocialUrl, isValidPlatformUrl } from '../components/reusable/SocialIcons';
 import { normalizeHexColor, slugifyColorGroup } from '../utils/colorHelpers';
+import { generateProductSku } from '../utils/skuHelpers';
 
 export default function useAddEditProduct() {
   const { id } = useParams();
@@ -21,6 +22,12 @@ export default function useAddEditProduct() {
   const [discountPrice, setDiscountPrice] = useState('');
   const [cost, setCost] = useState('');
   const [stock, setStock] = useState('');
+  const [sku, setSku] = useState('');
+  const [hsn, setHsn] = useState('');
+  const [weight, setWeight] = useState('');
+  const [length, setLength] = useState('');
+  const [width, setWidth] = useState('');
+  const [height, setHeight] = useState('');
 
   // Category state
   const [categoriesList, setCategoriesList] = useState([]);
@@ -101,6 +108,12 @@ export default function useAddEditProduct() {
             setDiscountPrice(data.discount_price || '');
             setCost(data.cost || '');
             setStock(data.stock || 0);
+            setSku(data.sku || '');
+            setHsn(data.hsn || '');
+            setWeight(data.weight ?? '');
+            setLength(data.length ?? '');
+            setWidth(data.width ?? '');
+            setHeight(data.height ?? '');
             setCategory(data.category || '');
             setCategoryId(data.category_id || null);
             const dbImages = data.images || [];
@@ -139,6 +152,10 @@ export default function useAddEditProduct() {
     },
     [categoriesList]
   );
+
+  const handleAutoGenerateSku = useCallback(() => {
+    setSku(generateProductSku(name, id));
+  }, [name, id]);
 
   const handleImageChange = useCallback((index, value) => {
     setImages((prev) => {
@@ -273,6 +290,12 @@ export default function useAddEditProduct() {
         discount_price: discountPrice ? parseFloat(discountPrice) : null,
         cost: cost ? parseFloat(cost) : 0,
         stock: parseInt(stock) || 0,
+        sku: sku.trim() || generateProductSku(name.trim(), id),
+        hsn: hsn.trim() || null,
+        weight: weight !== '' && Number(weight) > 0 ? parseFloat(weight) : null,
+        length: length !== '' && Number(length) > 0 ? parseFloat(length) : null,
+        width: width !== '' && Number(width) > 0 ? parseFloat(width) : null,
+        height: height !== '' && Number(height) > 0 ? parseFloat(height) : null,
         category: targetCategory,
         category_id: targetCategoryId || null,
         images: cleanedImages.length > 0 ? cleanedImages : null,
@@ -326,6 +349,12 @@ export default function useAddEditProduct() {
       discountPrice,
       cost,
       stock,
+      sku,
+      hsn,
+      weight,
+      length,
+      width,
+      height,
       isEdit,
       id,
       navigate,
@@ -350,6 +379,19 @@ export default function useAddEditProduct() {
     setCost,
     stock,
     setStock,
+    sku,
+    setSku,
+    handleAutoGenerateSku,
+    hsn,
+    setHsn,
+    weight,
+    setWeight,
+    length,
+    setLength,
+    width,
+    setWidth,
+    height,
+    setHeight,
     categoriesList,
     category,
     isCreatingNewCategory,

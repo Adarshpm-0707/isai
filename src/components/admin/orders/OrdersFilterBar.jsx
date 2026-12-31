@@ -52,7 +52,7 @@ export default function OrdersFilterBar({
       </div>
 
       {/* Status Filter Tabs */}
-      <div className="flex gap-1.5 sm:gap-2 border-t border-[#D4AF37]/20 pt-3 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex flex-wrap gap-1.5 sm:gap-2 border-t border-[#D4AF37]/20 pt-3">
         {ORDER_TABS.map((t) => {
           const count = orders.filter((o) =>
             t === 'all'

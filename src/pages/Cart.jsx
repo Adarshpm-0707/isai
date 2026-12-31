@@ -378,9 +378,11 @@ export default function Cart() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between text-[#C7B5A7]">
-                  <span>Free Shipping</span>
-                  <span className="text-emerald-400 font-semibold tracking-wide">FREE</span>
+                <div className="flex items-center justify-between gap-2 text-[#C7B5A7]">
+                  <span>Delivery Charge</span>
+                  <span className="text-right text-[11px] font-medium text-[#DFC18A]">
+                    Free in Kerala &bull; By PIN outside
+                  </span>
                 </div>
 
                 <div className="pt-3.5 mt-1 border-t border-[#35221B] flex items-baseline justify-between gap-2">

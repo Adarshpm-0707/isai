@@ -1,9 +1,24 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { dispatchOrderEmails, getEmailConfig } from './server/emailDispatcher.js';
+import { authorizeAndDispatchOrderEmails } from './server/orderEmailGuard.js';
 import { createRazorpayOrder, verifyRazorpayPayment } from './server/razorpay.js';
+import { handleShippingRoute } from './server/shippingRoutes.js';
+import { startShippingWorker, stopShippingWorker } from './server/shippingWorker.js';
+import {
+  applyCorsHeaders,
+  applySecurityHeaders,
+  checkRateLimit,
+  getClientIp,
+  getOrCreateRequestId,
+  isProduction,
+} from './server/security.js';
+import { getSupabaseAdminConfig, verifyAdminRequest } from './server/supabaseAdmin.js';
+import { getCacheStatus } from './server/cache.js';
+import { logger } from './server/logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,18 +73,8 @@ function readJsonFile(filePath, defaultVal = []) {
 
 function writeJsonFile(filePath, data) {
   try {
+    // Keep server-side JSON strictly inside src/data — never mirror orders into public/ or dist/
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
-    // Also sync to public/dist copy if it exists so static bundles stay updated
-    const baseName = path.basename(filePath);
-    const publicPath = path.resolve(__dirname, 'public/data', baseName);
-    const distPath = path.resolve(DIST_DIR, 'data', baseName);
-
-    if (fs.existsSync(path.dirname(publicPath))) {
-      try { fs.writeFileSync(publicPath, JSON.stringify(data, null, 2), 'utf-8'); } catch {}
-    }
-    if (fs.existsSync(path.dirname(distPath))) {
-      try { fs.writeFileSync(distPath, JSON.stringify(data, null, 2), 'utf-8'); } catch {}
-    }
     return true;
   } catch (err) {
     console.error(`[Server] Error writing ${filePath}:`, err.message);
@@ -77,19 +82,24 @@ function writeJsonFile(filePath, data) {
   }
 }
 
-// Helper to parse JSON body
-function parseBody(req) {
+// Helper to parse JSON body with strict UTF-8 byte size limit (default 1 MB)
+function parseBody(req, maxBytes = 1 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
-    let body = '';
+    let byteCount = 0;
+    const chunks = [];
     req.on('data', (chunk) => {
-      body += chunk;
-      if (body.length > 20 * 1024 * 1024) {
-        // 20MB limit
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      byteCount += buf.length;
+      if (byteCount > maxBytes) {
+        req.destroy();
         reject(new Error('Payload too large'));
+        return;
       }
+      chunks.push(buf);
     });
     req.on('end', () => {
       try {
+        const body = Buffer.concat(chunks).toString('utf-8');
         resolve(body ? JSON.parse(body) : {});
       } catch (err) {
         reject(err);
@@ -118,23 +128,36 @@ const MIME_TYPES = {
   '.mp4': 'video/mp4',
 };
 
-// Set CORS headers
-function setCorsHeaders(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
-}
+// Keep server.js clean — dead setCorsHeaders helper removed in favor of applyCorsHeaders
 
-// Send JSON helper
-function sendJson(res, statusCode, data) {
-  setCorsHeaders(res);
+const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg']);
+let cachedIndexHtml = null;
+
+// Send JSON helper with security headers & optional gzip compression
+function sendJson(req, res, statusCode, data) {
+  applyCorsHeaders(req, res, __dirname);
+  applySecurityHeaders(res, __dirname);
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify(data));
+  const payload = JSON.stringify(data);
+  const acceptEnc = String(req?.headers?.['accept-encoding'] || '');
+  if (payload.length > 1024 && acceptEnc.includes('gzip')) {
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    zlib.gzip(payload, (err, compressed) => {
+      if (err) return res.end(payload);
+      return res.end(compressed);
+    });
+    return;
+  }
+  res.end(payload);
 }
 
 const server = http.createServer(async (req, res) => {
-  setCorsHeaders(res);
+  const startMs = Date.now();
+  const reqId = getOrCreateRequestId(req, res);
+  applyCorsHeaders(req, res, __dirname);
+  applySecurityHeaders(res, __dirname);
 
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -143,87 +166,112 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  } catch {
+    return sendJson(req, res, 400, { error: 'Invalid request URL' });
+  }
   const pathname = parsedUrl.pathname;
+  const queryObj = Object.fromEntries(parsedUrl.searchParams.entries());
+  const ip = getClientIp(req, __dirname);
+
+  res.once('finish', () => {
+    if (pathname.startsWith('/api/')) {
+      logger.info('HTTP', `${req.method} ${pathname}`, {
+        reqId,
+        status: res.statusCode,
+        durationMs: Date.now() - startMs,
+      });
+    }
+  });
+
+  // Shiprocket / Razorpay Webhooks, Tracking & Admin Shipping Management API
+  try {
+    const handledByShipping = await handleShippingRoute(req, res, pathname, queryObj, __dirname);
+    if (handledByShipping) return;
+  } catch (err) {
+    logger.error('ShippingRouter', err?.message || 'Unhandled shipping error', { reqId, pathname });
+    return sendJson(req, res, 500, { error: 'Internal server error' });
+  }
 
   // -------------------------------------------------------------
   // API ROUTES
   // -------------------------------------------------------------
 
-  // Healthcheck endpoint
-  if (pathname === '/api/health') {
-    const orders = readJsonFile(ORDERS_FILE, []);
-    const emailCfg = getEmailConfig(__dirname);
-    return sendJson(res, 200, {
+  // Public liveness probe (no PII, counts, or config details exposed)
+  if (pathname === '/api/health' || pathname === '/api/health/live') {
+    return sendJson(req, res, 200, {
       status: 'ok',
       service: 'isai-tarang-unified-server',
       timestamp: new Date().toISOString(),
-      ordersCount: Array.isArray(orders) ? orders.length : 0,
-      emailConfigured: emailCfg.hasSmtp || emailCfg.hasResend,
-      emailProvider: emailCfg.hasSmtp
-        ? emailCfg.smtpHost
-          ? 'custom_smtp'
-          : 'gmail_smtp'
-        : emailCfg.hasResend
-        ? 'resend'
-        : 'none',
-      adminEmail: emailCfg.adminEmail,
     });
   }
 
-  // GET /api/orders
+  // Readiness probe for load balancers / orchestrators
+  if (pathname === '/api/health/ready') {
+    const sb = getSupabaseAdminConfig(__dirname);
+    const ready = sb.configured;
+    return sendJson(req, res, ready ? 200 : 503, {
+      status: ready ? 'ready' : 'degraded',
+      supabaseConfigured: sb.configured,
+      cache: getCacheStatus(__dirname),
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  // Legacy disk-backed order endpoints strictly require active admin JWT
+  if (pathname === '/api/orders' || pathname.startsWith('/api/orders/')) {
+    const auth = await verifyAdminRequest(req, __dirname);
+    if (!auth.ok) {
+      return sendJson(req, res, auth.statusCode, { success: false, error: auth.error });
+    }
+  }
+
+  // GET /api/orders (admin-only legacy JSON store)
   if (pathname === '/api/orders' && req.method === 'GET') {
     const orders = readJsonFile(ORDERS_FILE, []);
-    return sendJson(res, 200, {
+    return sendJson(req, res, 200, {
       success: true,
       orders: Array.isArray(orders) ? orders : [],
       count: Array.isArray(orders) ? orders.length : 0,
     });
   }
 
-  // POST /api/orders (Create or sync an order)
+  // POST /api/orders (admin-only legacy JSON store)
   if (pathname === '/api/orders' && req.method === 'POST') {
     try {
       const newOrder = await parseBody(req);
       if (!newOrder || (!newOrder.id && !newOrder.order_id && !newOrder.orderId)) {
-        return sendJson(res, 400, { success: false, error: 'Valid order data is required.' });
+        return sendJson(req, res, 400, { success: false, error: 'Valid order data is required.' });
       }
-
       const existingOrders = readJsonFile(ORDERS_FILE, []);
       const orderKey = newOrder.id || newOrder.order_id || newOrder.orderId;
-
-      // Filter out duplicate if already exists
       const filtered = existingOrders.filter((o) => {
         const k = o.id || o.order_id || o.orderId;
         return String(k).toLowerCase() !== String(orderKey).toLowerCase();
       });
-
-      // Prepend newest order to top
       const updatedOrders = [newOrder, ...filtered];
       writeJsonFile(ORDERS_FILE, updatedOrders);
-
-      console.log(`[Server] Order #${orderKey} saved successfully. Total orders: ${updatedOrders.length}`);
-      return sendJson(res, 201, {
+      return sendJson(req, res, 201, {
         success: true,
         message: 'Order saved successfully',
         order: newOrder,
         totalOrders: updatedOrders.length,
       });
     } catch (err) {
-      console.error('[Server] Error saving order:', err.message);
-      return sendJson(res, 500, { success: false, error: err.message });
+      logger.error('OrdersPost', err?.message || 'Order write failed', { reqId });
+      return sendJson(req, res, 500, { success: false, error: 'Failed to save order.' });
     }
   }
 
-  // PUT /api/orders/:id (Update order status or tracking)
+  // PUT /api/orders/:id (admin-only legacy JSON store)
   if (pathname.startsWith('/api/orders/') && req.method === 'PUT') {
     try {
       const orderId = pathname.replace('/api/orders/', '').trim();
       const updates = await parseBody(req);
-
       const existingOrders = readJsonFile(ORDERS_FILE, []);
       let updatedOrder = null;
-
       const updatedOrders = existingOrders.map((o) => {
         const matchId = String(o.id || '').toLowerCase() === String(orderId).toLowerCase();
         const matchOrderId = String(o.order_id || o.orderId || '').toLowerCase() === String(orderId).toLowerCase();
@@ -233,152 +281,145 @@ const server = http.createServer(async (req, res) => {
         }
         return o;
       });
-
       if (!updatedOrder) {
-        return sendJson(res, 404, { success: false, error: `Order #${orderId} not found` });
+        return sendJson(req, res, 404, { success: false, error: `Order #${orderId} not found` });
       }
-
       writeJsonFile(ORDERS_FILE, updatedOrders);
-      return sendJson(res, 200, {
+      return sendJson(req, res, 200, {
         success: true,
         message: 'Order updated successfully',
         order: updatedOrder,
       });
     } catch (err) {
-      return sendJson(res, 500, { success: false, error: err.message });
+      logger.error('OrdersPut', err?.message || 'Order update failed', { reqId });
+      return sendJson(req, res, 500, { success: false, error: 'Failed to update order.' });
     }
   }
 
-  // DELETE /api/orders/:id (Delete order)
+  // DELETE /api/orders/:id (admin-only legacy JSON store)
   if (pathname.startsWith('/api/orders/') && req.method === 'DELETE') {
     try {
       const orderId = pathname.replace('/api/orders/', '').trim();
       const existingOrders = readJsonFile(ORDERS_FILE, []);
-
       const filteredOrders = existingOrders.filter((o) => {
         const matchId = String(o.id || '').toLowerCase() === String(orderId).toLowerCase();
         const matchOrderId = String(o.order_id || o.orderId || '').toLowerCase() === String(orderId).toLowerCase();
         return !matchId && !matchOrderId;
       });
-
       writeJsonFile(ORDERS_FILE, filteredOrders);
-      return sendJson(res, 200, {
+      return sendJson(req, res, 200, {
         success: true,
         message: `Order #${orderId} deleted successfully`,
         totalOrders: filteredOrders.length,
       });
     } catch (err) {
-      return sendJson(res, 500, { success: false, error: err.message });
+      logger.error('OrdersDelete', err?.message || 'Order delete failed', { reqId });
+      return sendJson(req, res, 500, { success: false, error: 'Failed to delete order.' });
     }
   }
 
-  // POST /api/create-order (Create Razorpay order)
+  // POST /api/create-order (Create Razorpay order — rate-limited)
   if (pathname === '/api/create-order') {
-    if (req.method !== 'POST') {
-      return sendJson(res, 405, { error: 'Method Not Allowed' });
-    }
+    if (req.method !== 'POST') return sendJson(req, res, 405, { error: 'Method Not Allowed' });
+    const rl = checkRateLimit(`create_order:${ip}`, { maxRequests: 25, windowMs: 60_000 });
+    if (!rl.allowed) return sendJson(req, res, 429, { error: 'Too many requests.' });
     let body = {};
     try {
       body = await parseBody(req);
     } catch {
-      return sendJson(res, 400, { error: 'Invalid JSON request body' });
+      return sendJson(req, res, 400, { error: 'Invalid JSON request body' });
     }
     try {
       const { statusCode, body: resultBody } = await createRazorpayOrder(body, __dirname);
-      return sendJson(res, statusCode, resultBody);
+      return sendJson(req, res, statusCode, resultBody);
     } catch (err) {
-      return sendJson(res, 500, { error: err?.message || 'Failed to create Razorpay order' });
+      logger.error('CreateRazorpayOrder', err?.message || 'Order creation error', { reqId });
+      return sendJson(req, res, 500, { error: 'Failed to create Razorpay order.' });
     }
   }
 
-  // POST /api/verify-payment (Verify Razorpay payment signature)
+  // POST /api/verify-payment (Verify Razorpay payment signature — rate-limited)
   if (pathname === '/api/verify-payment') {
-    if (req.method !== 'POST') {
-      return sendJson(res, 405, { error: 'Method Not Allowed' });
-    }
+    if (req.method !== 'POST') return sendJson(req, res, 405, { error: 'Method Not Allowed' });
+    const rl = checkRateLimit(`verify_pay:${ip}`, { maxRequests: 30, windowMs: 60_000 });
+    if (!rl.allowed) return sendJson(req, res, 429, { error: 'Too many requests.' });
     let body = {};
     try {
       body = await parseBody(req);
     } catch {
-      return sendJson(res, 400, { success: false, verified: false, error: 'Invalid JSON request body' });
+      return sendJson(req, res, 400, { success: false, verified: false, error: 'Invalid JSON request body' });
     }
     try {
       const { statusCode, body: resultBody } = verifyRazorpayPayment(body, __dirname);
-      return sendJson(res, statusCode, resultBody);
+      return sendJson(req, res, statusCode, resultBody);
     } catch (err) {
-      return sendJson(res, 500, {
+      logger.error('VerifyPayment', err?.message || 'Payment verification error', { reqId });
+      return sendJson(req, res, 500, {
         success: false,
         verified: false,
-        error: err?.message || 'Failed to verify payment',
+        error: 'Failed to verify payment.',
       });
     }
   }
 
-  // POST /api/send-order-email
+  // POST /api/send-order-email (guarded against open email relay + rate-limited)
   if (pathname === '/api/send-order-email' && req.method === 'POST') {
+    const rl = checkRateLimit(`order_email:${ip}`, { maxRequests: 10, windowMs: 60_000 });
+    if (!rl.allowed) return sendJson(req, res, 429, { success: false, error: 'Too many requests.' });
     try {
-      const body = await parseBody(req);
-      const targetList = Array.isArray(body?.emails)
-        ? body.emails.map((m) => `${m.type || 'email'}->${m.to}`).join(', ')
-        : `${body?.type || 'notification'}->${body?.to || 'unknown'}`;
-      console.log(`[Server API] Order Email dispatch [${targetList}]`);
-
-      const { statusCode, body: resultBody } = await dispatchOrderEmails(body, __dirname);
-      if (resultBody.success) {
-        console.log(`[Server API] ✅ Email(s) delivered via ${resultBody.provider}`);
-      } else if (resultBody.simulated) {
-        console.warn(`[Server API] ⚠️ ${resultBody.warning}`);
-      } else {
-        console.error(`[Server API] ❌ Email dispatch failed:`, resultBody.error);
-      }
-      return sendJson(res, statusCode, resultBody);
-    } catch (err) {
-      return sendJson(res, 500, { success: false, error: err.message });
+      const body = await parseBody(req, 512 * 1024);
+      const { statusCode, body: resultBody } = await authorizeAndDispatchOrderEmails(body, req, __dirname);
+      return sendJson(req, res, statusCode, resultBody);
+    } catch {
+      return sendJson(req, res, 500, { success: false, error: 'Failed to process order email request.' });
     }
   }
 
-  // GET /api/products
+  // GET /api/products (paginated legacy fallback)
   if (pathname === '/api/products' && req.method === 'GET') {
     const catalog = readJsonFile(CATALOG_FILE, { products: [], categories: [] });
-    const products = Array.isArray(catalog?.products) ? catalog.products : [];
-    return sendJson(res, 200, {
+    const allProducts = Array.isArray(catalog?.products) ? catalog.products : [];
+    const page = Math.max(1, Number.parseInt(queryObj.page || '1', 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(queryObj.limit || '50', 10) || 50));
+    const start = (page - 1) * limit;
+    return sendJson(req, res, 200, {
       success: true,
-      products,
-      count: products.length,
+      products: allProducts.slice(start, start + limit),
+      total: allProducts.length,
+      page,
+      limit,
     });
   }
 
-  // POST /api/products (Save or update product)
+  // POST /api/products (admin-only legacy JSON write)
   if (pathname === '/api/products' && req.method === 'POST') {
+    const auth = await verifyAdminRequest(req, __dirname);
+    if (!auth.ok) return sendJson(req, res, auth.statusCode, { success: false, error: auth.error });
     try {
       const product = await parseBody(req);
       if (!product || !product.name) {
-        return sendJson(res, 400, { success: false, error: 'Product name is required.' });
+        return sendJson(req, res, 400, { success: false, error: 'Product name is required.' });
       }
-
       const catalog = readJsonFile(CATALOG_FILE, { products: [], categories: [] });
       const products = Array.isArray(catalog.products) ? catalog.products : [];
       const prodId = product.id || `prod_${Date.now()}`;
       product.id = prodId;
-
-      const filtered = products.filter((p) => p.id !== prodId);
-      const updatedProducts = [product, ...filtered];
-      catalog.products = updatedProducts;
-
+      catalog.products = [product, ...products.filter((p) => p.id !== prodId)];
       writeJsonFile(CATALOG_FILE, catalog);
-      return sendJson(res, 201, { success: true, product, totalProducts: updatedProducts.length });
+      return sendJson(req, res, 201, { success: true, product, totalProducts: catalog.products.length });
     } catch (err) {
-      return sendJson(res, 500, { success: false, error: err.message });
+      logger.error('ProductsPost', err?.message || 'Product save failed', { reqId });
+      return sendJson(req, res, 500, { success: false, error: 'Failed to save product.' });
     }
   }
 
-  // POST /api/sync-data (Universal sync for orders & catalog)
+  // POST /api/sync-data (admin-only legacy JSON sync, max 2 MB)
   if (pathname === '/api/sync-data' && req.method === 'POST') {
+    const auth = await verifyAdminRequest(req, __dirname);
+    if (!auth.ok) return sendJson(req, res, auth.statusCode, { success: false, error: auth.error });
     try {
-      const data = await parseBody(req);
-      if (data.catalog) {
-        writeJsonFile(CATALOG_FILE, data.catalog);
-      }
+      const data = await parseBody(req, 2 * 1024 * 1024);
+      if (data.catalog) writeJsonFile(CATALOG_FILE, data.catalog);
       if (data.orders) {
         let finalOrders = data.orders;
         if (!data.replaceAll) {
@@ -390,53 +431,65 @@ const server = http.createServer(async (req, res) => {
           });
           data.orders.forEach((o) => {
             const k = o.id || o.order_id || o.orderId;
-            if (k) {
-              const prev = map.get(String(k));
-              map.set(String(k), { ...prev, ...o });
-            }
+            if (k) map.set(String(k), { ...map.get(String(k)), ...o });
           });
           finalOrders = Array.from(map.values());
         }
         writeJsonFile(ORDERS_FILE, finalOrders);
       }
-      return sendJson(res, 200, { success: true, message: 'Data synced successfully' });
+      return sendJson(req, res, 200, { success: true, message: 'Data synced successfully' });
     } catch (err) {
-      return sendJson(res, 500, { success: false, error: err.message });
+      logger.error('SyncData', err?.message || 'Data sync failed', { reqId });
+      return sendJson(req, res, 500, { success: false, error: 'Failed to sync data.' });
     }
   }
 
   // -------------------------------------------------------------
-  // STATIC ASSETS & SINGLE PAGE APPLICATION (SPA) FALLBACK
+  // STATIC ASSETS & SPA FALLBACK (Async I/O + cached index.html)
   // -------------------------------------------------------------
-  let filePath = path.join(DIST_DIR, pathname);
+  const safePath = path.normalize(pathname).replace(/^(\.\.(\/|\\|$))+/, '');
+  let filePath = path.resolve(DIST_DIR, `.${path.sep}${safePath}`);
+  const relToDist = path.relative(DIST_DIR, filePath);
 
-  // Security check: prevent directory traversal
-  if (!filePath.startsWith(DIST_DIR)) {
+  if (relToDist.startsWith('..') || path.isAbsolute(relToDist)) {
     res.statusCode = 403;
     res.end('Access Denied');
     return;
   }
 
-  // Check if requested file exists in dist
-  let exists = fs.existsSync(filePath);
-  let isDirectory = exists && fs.statSync(filePath).isDirectory();
+  try {
+    let stat = await fsp.stat(filePath).catch(() => null);
+    if (stat?.isDirectory()) {
+      filePath = path.join(filePath, 'index.html');
+      stat = await fsp.stat(filePath).catch(() => null);
+    }
 
-  if (isDirectory) {
-    filePath = path.join(filePath, 'index.html');
-    exists = fs.existsSync(filePath);
-  }
+    if (!stat) {
+      const indexFile = path.join(DIST_DIR, 'index.html');
+      if (cachedIndexHtml && isProduction(__dirname)) {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.end(cachedIndexHtml);
+        return;
+      }
+      const htmlBuf = await fsp.readFile(indexFile).catch(() => null);
+      if (htmlBuf) {
+        cachedIndexHtml = htmlBuf;
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.end(htmlBuf);
+        return;
+      }
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.end('<h1>Isai Tarang API Server</h1><p>Run <code>npm run build</code> to serve the storefront.</p>');
+      return;
+    }
 
-  // If file doesn't exist, fallback to dist/index.html (React Router SPA)
-  if (!exists) {
-    filePath = path.join(DIST_DIR, 'index.html');
-    exists = fs.existsSync(filePath);
-  }
-
-  if (exists) {
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-
-    // Aggressive caching for hashed assets, no-cache for index.html
     if (ext === '.html') {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     } else if (pathname.includes('/assets/')) {
@@ -447,31 +500,39 @@ const server = http.createServer(async (req, res) => {
 
     res.statusCode = 200;
     res.setHeader('Content-Type', contentType);
-    fs.createReadStream(filePath).pipe(res);
-  } else {
-    // Dist folder not built yet
-    res.statusCode = 200;
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(`
-      <!DOCTYPE html>
-      <html>
-        <head><title>Isai Tarang Server</title></head>
-        <body style="font-family: sans-serif; background: #090B10; color: #F5E6BE; padding: 40px; text-align: center;">
-          <h1 style="color: #D4AF37;">Isai Tarang Unified Server is Running</h1>
-          <p>API endpoints are active at <code>/api/orders</code>, <code>/api/products</code>, <code>/api/health</code>.</p>
-          <p>Please run <code>npm run build</code> to serve the full React application frontend.</p>
-        </body>
-      </html>
-    `);
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    if (COMPRESSIBLE_EXTS.has(ext) && stat.size > 1024 && acceptEnc.includes('gzip')) {
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      fs.createReadStream(filePath).pipe(zlib.createGzip()).pipe(res);
+    } else {
+      fs.createReadStream(filePath).pipe(res);
+    }
+  } catch (err) {
+    logger.error('StaticServer', err?.message || 'Static serve error', { reqId, pathname });
+    res.statusCode = 500;
+    res.end('Internal Server Error');
   }
 });
 
+// Keep-alive & timeout tuning for reverse proxies / load balancers
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+server.requestTimeout = 30_000;
+
 server.listen(PORT, () => {
-  console.log(`\n======================================================`);
-  console.log(`  ISAI TARANG UNIFIED SERVER RUNNING ON PORT ${PORT}`);
-  console.log(`  Local URL:   http://localhost:${PORT}`);
-  console.log(`  API Orders:  http://localhost:${PORT}/api/orders`);
-  console.log(`  API Health:  http://localhost:${PORT}/api/health`);
-  console.log(`======================================================\n`);
+  logger.info('Server', `Isai Tarang unified server listening on port ${PORT}`, {
+    env: process.env.NODE_ENV || 'development',
+  });
+  startShippingWorker(__dirname);
+});
+
+process.on('SIGINT', () => {
+  stopShippingWorker();
+  server.close(() => process.exit(0));
+});
+process.on('SIGTERM', () => {
+  stopShippingWorker();
+  server.close(() => process.exit(0));
 });
 

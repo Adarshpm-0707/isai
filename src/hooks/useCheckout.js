@@ -32,7 +32,6 @@ export default function useCheckout() {
     cartItems,
     subtotal,
     discount = 0,
-    shippingFee,
     totalAmount,
     appliedCoupon = null,
     clearCart,
@@ -73,22 +72,33 @@ export default function useCheckout() {
     }
   }, [profile, user]);
 
-  // Check Courier ETA on pincode entry
+  // Check live Shiprocket Courier ETA & delivery charge whenever 6-digit PIN or cart changes
   useEffect(() => {
-    if (formData.pincode && formData.pincode.length === 6) {
+    const cleanPin = String(formData.pincode || '').replace(/\D/g, '');
+    if (cleanPin.length === 6) {
+      let cancelled = false;
       setCheckingEta(true);
       checkoutService
-        .checkServiceability(formData.pincode)
+        .checkServiceability(cleanPin, cartItems)
         .then((res) => {
-          if (res && res.available) setEtaInfo(res);
-          else setEtaInfo(null);
+          if (!cancelled) {
+            setEtaInfo(res || null);
+          }
         })
-        .catch(() => setEtaInfo(null))
-        .finally(() => setCheckingEta(false));
-    } else {
-      setEtaInfo(null);
+        .catch(() => {
+          if (!cancelled) setEtaInfo(null);
+        })
+        .finally(() => {
+          if (!cancelled) setCheckingEta(false);
+        });
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [formData.pincode]);
+    setEtaInfo(null);
+    setCheckingEta(false);
+    return undefined;
+  }, [formData.pincode, cartItems]);
 
   const handleChange = useCallback((e) => {
     const { name, value } = e.target;
@@ -114,19 +124,80 @@ export default function useCheckout() {
     return Object.keys(errs).length === 0;
   }, [formData]);
 
+  const cleanPin = String(formData.pincode || '').replace(/\D/g, '');
+  const matchedEta = etaInfo && String(etaInfo.pincode || '') === cleanPin ? etaInfo : null;
+  const deliveryCharge = useMemo(() => {
+    if (cleanPin.length !== 6 || !matchedEta) return 0;
+    if (matchedEta.is_kerala) return 0;
+    const raw = Number(matchedEta.delivery_charge || 0);
+    return Number.isFinite(raw) && raw > 0 ? Math.ceil(raw) : 0;
+  }, [cleanPin, matchedEta]);
+
   const finalTotal = useMemo(
-    () => Math.max(0, totalAmount),
-    [totalAmount]
+    () => Math.max(0, Number(subtotal || 0) - Number(discount || 0) + deliveryCharge),
+    [subtotal, discount, deliveryCharge]
   );
 
   const handleSubmit = useCallback(
     async (e) => {
       if (e?.preventDefault) e.preventDefault();
       if (!validate()) return;
+      if (checkingEta) {
+        setPaymentError('Calculating delivery charge for your PIN code. Please wait a second and try again.');
+        return;
+      }
+      if (matchedEta && matchedEta.serviceable === false) {
+        setPaymentError(matchedEta.message || `Delivery is currently unavailable for PIN ${cleanPin}.`);
+        return;
+      }
+      const isKeralaPin =
+        typeof matchedEta?.is_kerala === 'boolean'
+          ? matchedEta.is_kerala
+          : /^(67|68|69)\d{4}$/.test(cleanPin);
+      if (!isKeralaPin && (!matchedEta || matchedEta.rate_missing || deliveryCharge <= 0)) {
+        setPaymentError('Unable to calculate delivery charge for this PIN code right now. Please try again in a moment.');
+        return;
+      }
       setPaymentError(null);
       setSubmitting(true);
 
       try {
+        // Temporary toggle: bypass Razorpay modal & place order directly when VITE_SKIP_RAZORPAY=true
+        const skipRazorpay = String(import.meta.env.VITE_SKIP_RAZORPAY || '').toLowerCase() === 'true';
+        if (skipRazorpay) {
+          const directOrder = await checkoutService.verifyAndSaveOrder({
+            simulated: true,
+            skipRazorpay: true,
+            cartItems,
+            shippingAddress: formData,
+            coupon: appliedCoupon,
+            coupon_code: appliedCoupon?.code || null,
+            subtotal,
+            discount,
+            shippingFee: deliveryCharge,
+            totalAmount: finalTotal,
+            userId: user?.id || profile?.id || null,
+          });
+          await clearCart();
+          navigate('/order-success', {
+            state: {
+              order: directOrder,
+              orderId: directOrder.id || directOrder.order_id,
+              totalAmount: finalTotal,
+              subtotal,
+              discount,
+              shippingFee: deliveryCharge,
+              couponCode: appliedCoupon?.code || directOrder.coupon_code || null,
+              items: directOrder.items || cartItems,
+              shippingAddress: formData,
+              paymentMethod: 'Online Payment (Prepaid — Direct Test)',
+              date: new Date().toLocaleDateString('en-IN'),
+            },
+          });
+          setSubmitting(false);
+          return;
+        }
+
         const razorpayKeyId = import.meta.env.VITE_RAZORPAY_KEY_ID;
         if (!razorpayKeyId) {
           setPaymentError('Razorpay Key ID is missing. Please configure VITE_RAZORPAY_KEY_ID in .env.');
@@ -150,6 +221,9 @@ export default function useCheckout() {
         const rzpOrder = await checkoutService.createRazorpayOrder({
           amount: finalTotal,
           currency: 'INR',
+          items: cartItems,
+          coupon_code: appliedCoupon?.code || null,
+          pincode: formData.pincode || '',
         });
 
         const options = {
@@ -181,11 +255,11 @@ export default function useCheckout() {
                 coupon_code: appliedCoupon?.code || null,
                 subtotal,
                 discount,
-                shippingFee,
+                shippingFee: deliveryCharge,
                 totalAmount: finalTotal,
                 userId: user?.id || profile?.id || null,
               });
-              clearCart();
+              await clearCart();
               navigate('/order-success', {
                 state: {
                   order: verifiedOrder,
@@ -193,6 +267,7 @@ export default function useCheckout() {
                   totalAmount: finalTotal,
                   subtotal,
                   discount,
+                  shippingFee: deliveryCharge,
                   couponCode: appliedCoupon?.code || verifiedOrder.coupon_code || null,
                   items: verifiedOrder.items || cartItems,
                   shippingAddress: formData,
@@ -228,12 +303,15 @@ export default function useCheckout() {
     },
     [
       validate,
+      checkingEta,
+      cleanPin,
+      matchedEta,
       cartItems,
       formData,
       appliedCoupon,
       subtotal,
       discount,
-      shippingFee,
+      deliveryCharge,
       finalTotal,
       user,
       profile,
@@ -247,7 +325,8 @@ export default function useCheckout() {
     subtotal,
     discount,
     appliedCoupon,
-    shippingFee,
+    shippingFee: deliveryCharge,
+    deliveryCharge,
     totalAmount,
     formData,
     paymentMethod,

@@ -1,14 +1,18 @@
-import { dispatchOrderEmails } from '../server/emailDispatcher.js';
+import { authorizeAndDispatchOrderEmails } from '../server/orderEmailGuard.js';
+import {
+  applyCorsHeaders,
+  applySecurityHeaders,
+  checkRateLimit,
+  getClientIp,
+} from '../server/security.js';
 
 /**
- * Vercel Serverless API handler: /api/send-order-email
- * Receives single or simultaneous batch order notification requests
- * and dispatches emails via Gmail/Custom SMTP (Nodemailer) or Resend.
+ * Secured Vercel Serverless API handler: POST /api/send-order-email
+ * Blocks open email relay abuse by verifying order ownership / admin role + rate limiting.
  */
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applyCorsHeaders(req, res, process.cwd());
+  applySecurityHeaders(res, process.cwd());
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -18,12 +22,17 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
+  const ip = getClientIp(req, process.cwd());
+  const rl = checkRateLimit(`order_email:${ip}`, { maxRequests: 10, windowMs: 60_000 });
+  if (!rl.allowed) {
+    return res.status(429).json({ success: false, error: 'Too many requests.' });
+  }
+
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
-    const { statusCode, body: resultBody } = await dispatchOrderEmails(body, process.cwd());
+    const { statusCode, body: resultBody } = await authorizeAndDispatchOrderEmails(body, req, process.cwd());
     return res.status(statusCode).json(resultBody);
-  } catch (error) {
-    console.error('[API send-order-email] Error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Failed to process order email request.' });
   }
 }

@@ -1,10 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useManageOrders } from '../../hooks/useManageOrders';
 import SectionHeading from '../../components/reusable/SectionHeading';
 import OrdersOverviewKpis from '../../components/admin/orders/OrdersOverviewKpis';
 import OrdersFilterBar from '../../components/admin/orders/OrdersFilterBar';
 import OrdersTable from '../../components/admin/orders/OrdersTable';
-import OrderDetailModal from '../../components/admin/orders/OrderDetailModal';
 import {
   FileText,
   FileSpreadsheet,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 export default function ManageOrders() {
+  const navigate = useNavigate();
   const {
     orders,
     loading,
@@ -22,24 +23,22 @@ export default function ManageOrders() {
     setActiveTab,
     searchQuery,
     setSearchQuery,
-    modalOpen,
-    selectedOrder,
-    newStatus,
-    setNewStatus,
-    trackingId,
-    setTrackingId,
     feedback,
+    deletingId,
     filteredOrders,
     stats,
     handleDeleteOrder,
-    handleOpenModal,
-    handleCloseModal,
-    handleUpdateStatus,
     handleQuickStatusChange,
     handleExportExcel,
     handleExportPDF,
     handlePrintInvoice,
   } = useManageOrders();
+
+  const handleOpenOrderPage = (order) => {
+    const targetId = order?.id || order?.order_id;
+    if (!targetId) return;
+    navigate(`/admin/orders/${encodeURIComponent(targetId)}`, { state: { order } });
+  };
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8 text-[#F5E6BE] font-sans">
@@ -64,8 +63,8 @@ export default function ManageOrders() {
       {/* Page Header & Action Buttons */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <SectionHeading
-          title="Fulfillments Board"
-          subtitle="Manage customer purchases, view complete shipping & item details, and update dispatch statuses"
+          title="Orders"
+          subtitle="View customer orders, update status, print invoices, or send to Shiprocket."
           align="left"
         />
 
@@ -120,23 +119,10 @@ export default function ManageOrders() {
         loading={loading}
         activeTab={activeTab}
         searchQuery={searchQuery}
-        handleOpenModal={handleOpenModal}
+        handleOpenModal={handleOpenOrderPage}
         handleDeleteOrder={handleDeleteOrder}
+        deletingId={deletingId}
         handleQuickStatusChange={handleQuickStatusChange}
-        handlePrintInvoice={handlePrintInvoice}
-      />
-
-      {/* Redesigned Order Details Modal */}
-      <OrderDetailModal
-        isOpen={modalOpen}
-        onClose={handleCloseModal}
-        selectedOrder={selectedOrder}
-        newStatus={newStatus}
-        setNewStatus={setNewStatus}
-        trackingId={trackingId}
-        setTrackingId={setTrackingId}
-        handleUpdateStatus={handleUpdateStatus}
-        handleDeleteOrder={handleDeleteOrder}
         handlePrintInvoice={handlePrintInvoice}
       />
     </div>

@@ -4,9 +4,14 @@ import tailwindcss from '@tailwindcss/vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dispatchOrderEmails, getEmailConfig } from './server/emailDispatcher.js';
+import { authorizeAndDispatchOrderEmails } from './server/orderEmailGuard.js';
+import { getEmailConfig } from './server/emailDispatcher.js';
 import { createRazorpayOrder, verifyRazorpayPayment } from './server/razorpay.js';
 import { processContactEmail } from './api/send-contact-email.js';
+import { handleShippingRoute } from './server/shippingRoutes.js';
+import { startShippingWorker, stopShippingWorker } from './server/shippingWorker.js';
+import { applyCorsHeaders, applySecurityHeaders } from './server/security.js';
+import { verifyAdminRequest } from './server/supabaseAdmin.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,7 +19,6 @@ const __dirname = path.dirname(__filename);
 function isaiApiPlugin() {
   const DATA_DIR = path.resolve(__dirname, 'src/data');
   const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
-  const PUBLIC_ORDERS_FILE = path.resolve(__dirname, 'public/data/orders.json');
   const CATALOG_FILE = path.join(DATA_DIR, 'catalog.json');
 
   const readJson = (file, fallback = []) => {
@@ -45,28 +49,32 @@ function isaiApiPlugin() {
       req.on('error', () => resolve({}));
     });
 
-  const sendJson = (res, status, obj) => {
+  const sendJson = (res, status, obj, req = null) => {
     res.statusCode = status;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (req) applyCorsHeaders(req, res, __dirname);
+    applySecurityHeaders(res, __dirname);
     res.end(JSON.stringify(obj));
   };
 
   const apiMiddleware = async (req, res, next) => {
     const rawUrl = req.url || '';
-    const pathname = rawUrl.split('?')[0].replace(/\/+$/, '') || '/';
+    const [rawPath, rawSearch = ''] = rawUrl.split('?');
+    const pathname = rawPath.replace(/\/+$/, '') || '/';
+    const queryObj = Object.fromEntries(new URLSearchParams(rawSearch).entries());
 
     // CORS OPTIONS
     if (req.method === 'OPTIONS' && pathname.startsWith('/api/')) {
       res.statusCode = 204;
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      applyCorsHeaders(req, res, __dirname);
+      applySecurityHeaders(res, __dirname);
       res.end();
       return;
     }
+
+    // Shiprocket / Razorpay Webhooks, Tracking & Admin Shipping Management API
+    const handledByShipping = await handleShippingRoute(req, res, pathname, queryObj, __dirname);
+    if (handledByShipping) return;
 
     // GET /api/health
     if (pathname === '/api/health') {
@@ -88,10 +96,18 @@ function isaiApiPlugin() {
       });
     }
 
+    // Legacy /api/orders endpoints require verified active admin JWT
+    if (pathname === '/api/orders' || pathname.startsWith('/api/orders/')) {
+      const auth = await verifyAdminRequest(req, __dirname);
+      if (!auth.ok) {
+        return sendJson(res, auth.statusCode, { success: false, error: auth.error }, req);
+      }
+    }
+
     // GET /api/orders
     if (pathname === '/api/orders' && req.method === 'GET') {
       const orders = readJson(ORDERS_FILE, []);
-      return sendJson(res, 200, { success: true, orders, count: orders.length });
+      return sendJson(res, 200, { success: true, orders, count: orders.length }, req);
     }
 
     // POST /api/orders
@@ -146,23 +162,11 @@ function isaiApiPlugin() {
       return sendJson(res, statusCode, resultBody);
     }
 
-    // POST /api/send-order-email
+    // POST /api/send-order-email (guarded against open relay)
     if (pathname === '/api/send-order-email' && req.method === 'POST') {
       const body = await parseBody(req);
-      const targetList = Array.isArray(body?.emails)
-        ? body.emails.map((m) => `${m.type || 'email'}->${m.to}`).join(', ')
-        : `${body?.type || 'notification'}->${body?.to || 'unknown'}`;
-      console.log(`[DevServer API] Order Email dispatch [${targetList}]`);
-
-      const { statusCode, body: resultBody } = await dispatchOrderEmails(body, __dirname);
-      if (resultBody.success) {
-        console.log(`[DevServer API] ✅ Email(s) delivered via ${resultBody.provider}`);
-      } else if (resultBody.simulated) {
-        console.warn(`[DevServer API] ⚠️ ${resultBody.warning}`);
-      } else {
-        console.error(`[DevServer API] ❌ Email dispatch failed:`, resultBody.error);
-      }
-      return sendJson(res, statusCode, resultBody);
+      const { statusCode, body: resultBody } = await authorizeAndDispatchOrderEmails(body, req, __dirname);
+      return sendJson(res, statusCode, resultBody, req);
     }
 
     // PUT /api/orders/:id
@@ -204,19 +208,21 @@ function isaiApiPlugin() {
       return sendJson(res, 200, { success: true, products: cat.products || [] });
     }
 
-    // POST /api/products
+    // POST /api/products (admin-only)
     if (pathname === '/api/products' && req.method === 'POST') {
+      const auth = await verifyAdminRequest(req, __dirname);
+      if (!auth.ok) return sendJson(res, auth.statusCode, { success: false, error: auth.error }, req);
       const prod = await parseBody(req);
-      const cat = readJson(CATALOG_FILE, { products: [], categories: [] });
-      const list = cat.products || [];
       const id = prod.id || `prod_${Date.now()}`;
       prod.id = id;
-      return sendJson(res, 201, { success: true, product: prod });
+      return sendJson(res, 201, { success: true, product: prod }, req);
     }
 
-    // POST /api/sync-data (Legacy compatibility)
+    // POST /api/sync-data (admin-only legacy compatibility)
     if (pathname === '/api/sync-data' && req.method === 'POST') {
-      return sendJson(res, 200, { success: true });
+      const auth = await verifyAdminRequest(req, __dirname);
+      if (!auth.ok) return sendJson(res, auth.statusCode, { success: false, error: auth.error }, req);
+      return sendJson(res, 200, { success: true }, req);
     }
 
     next();
@@ -226,6 +232,8 @@ function isaiApiPlugin() {
     name: 'isai-unified-api-plugin',
     configureServer(server) {
       server.middlewares.use(apiMiddleware);
+      startShippingWorker(__dirname);
+      server.httpServer?.once('close', () => stopShippingWorker());
     },
     configurePreviewServer(server) {
       server.middlewares.use(apiMiddleware);

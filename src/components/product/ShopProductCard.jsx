@@ -3,8 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ShoppingBag, Heart, Star, Check, ArrowUpRight, Truck } from 'lucide-react';
 import useCart from '../../hooks/useCart';
+import useAuth from '../../hooks/useAuth';
 import useWishlist from '../../hooks/useWishlist';
 import { getProductImage } from '../../utils/productHelpers';
+import { savePostLoginRedirect, savePendingBuyNow } from '../../utils/authRedirect';
 
 /**
  * Editorial lookbook product card designed exclusively for the redesigned Shop / Collection page.
@@ -12,6 +14,7 @@ import { getProductImage } from '../../utils/productHelpers';
 export default function ShopProductCard({ product, layout = 'grid' }) {
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { user } = useAuth();
 
   let wishlist = null;
   try {
@@ -70,7 +73,15 @@ export default function ShopProductCard({ product, layout = 'grid' }) {
     e.stopPropagation();
     if (isOutOfStock) return;
     addToCart(product, 1);
-    navigate('/cart');
+    if (user) {
+      navigate('/checkout');
+    } else {
+      savePendingBuyNow({ product, quantity: 1, size: null });
+      savePostLoginRedirect('/checkout');
+      navigate('/login', {
+        state: { from: { pathname: '/checkout' }, reason: 'buy_now' },
+      });
+    }
   };
 
   const handleToggleWishlist = async (e) => {

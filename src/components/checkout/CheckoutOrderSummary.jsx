@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Lock, ArrowRight, Loader2, Truck } from 'lucide-react';
+import { Lock, ArrowRight, Loader2 } from 'lucide-react';
 import { getProductImage } from '../../utils/productHelpers';
 
 function formatINR(amount) {
@@ -11,11 +11,22 @@ export default function CheckoutOrderSummary({
   cartItems = [],
   subtotal,
   discount = 0,
+  deliveryCharge = 0,
+  pincode = '',
+  checkingEta = false,
+  etaInfo = null,
   appliedCoupon = null,
   finalTotal,
   submitting,
 }) {
   const safeItems = Array.isArray(cartItems) ? cartItems : [];
+  const cleanPin = String(pincode || '').replace(/\D/g, '');
+  const hasPin = cleanPin.length === 6;
+  const matchedEta = etaInfo && String(etaInfo.pincode || '') === cleanPin ? etaInfo : null;
+  const isKerala =
+    typeof matchedEta?.is_kerala === 'boolean'
+      ? matchedEta.is_kerala
+      : /^(67|68|69)\d{4}$/.test(cleanPin);
 
   return (
     <div className="bg-[#1A100C] border border-[#35221B] rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5 text-[#FDF8F4]">
@@ -112,8 +123,20 @@ export default function CheckoutOrderSummary({
         )}
 
         <div className="flex items-center justify-between text-[#C7B5A7]">
-          <span>Free Shipping</span>
-          <span className="text-emerald-400 font-semibold tracking-wide">FREE</span>
+          <span>Delivery Charge</span>
+          {!hasPin ? (
+            <span className="text-[#9C887B] text-xs font-normal">Enter PIN code</span>
+          ) : checkingEta ? (
+            <span className="text-[#DFC18A] text-xs font-medium">Calculating...</span>
+          ) : isKerala ? (
+            <span className="text-emerald-400 font-semibold tracking-wide">FREE</span>
+          ) : deliveryCharge > 0 ? (
+            <span className="text-[#FDF8F4] font-semibold tabular-nums">
+              {formatINR(deliveryCharge)}
+            </span>
+          ) : (
+            <span className="text-amber-300 text-xs font-medium">Pending</span>
+          )}
         </div>
 
         <div className="pt-3.5 mt-1 border-t border-[#35221B] flex items-baseline justify-between gap-2">
@@ -131,16 +154,10 @@ export default function CheckoutOrderSummary({
         </div>
       </div>
 
-      {/* Delivery & Policy Line */}
-      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#140C09] border border-[#2C1C16] text-[11px] text-[#A8968A]">
-        <Truck className="w-3.5 h-3.5 text-[#DFC18A] shrink-0" />
-        <span>7 days Kerala &bull; 14 days outside &bull; No returns</span>
-      </div>
-
       {/* Submit CTA */}
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || checkingEta}
         className="w-full py-3.5 px-5 rounded-full bg-[#C86A27] hover:bg-[#DB7B32] active:scale-[0.99] text-white font-semibold text-xs uppercase tracking-[0.16em] flex items-center justify-center gap-2 transition-all shadow-xl shadow-[#C86A27]/20 cursor-pointer disabled:opacity-50 group"
       >
         {submitting ? (
@@ -148,9 +165,14 @@ export default function CheckoutOrderSummary({
             <Loader2 className="w-4 h-4 animate-spin" />
             <span>Processing Order...</span>
           </>
+        ) : checkingEta ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Checking Delivery...</span>
+          </>
         ) : (
           <>
-            <span>Pay {formatINR(finalTotal)} with Razorpay</span>
+            <span>Pay Online</span>
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </>
         )}

@@ -4,7 +4,9 @@ import { Sparkles, ShoppingBag, Zap, Star, Check, ArrowRight } from 'lucide-reac
 import GalleryArrowButton from '../reusable/GalleryArrowButton';
 import { Link, useNavigate } from 'react-router-dom';
 import useCart from '../../hooks/useCart';
+import useAuth from '../../hooks/useAuth';
 import { getProductImage } from '../../utils/productHelpers';
+import { savePostLoginRedirect, savePendingBuyNow } from '../../utils/authRedirect';
 
 /**
  * Elastic Reel Component (React Bits Pro Inspired)
@@ -31,13 +33,14 @@ export const ElasticReel = forwardRef(function ElasticReel(
   const touchStartX = useRef(null);
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { user } = useAuth();
   const [addedItemMap, setAddedItemMap] = useState({});
 
   // Reset activeIndex if items change and current index is out of bounds
   useEffect(() => {
-    if (items.length > 0 && (activeIndex >= items.length || activeIndex === null)) {
-      setActiveIndex(0);
-    }
+    setActiveIndex((prev) =>
+      items.length > 0 && (prev >= items.length || prev === null) ? 0 : prev
+    );
   }, [items.length]);
 
   // Imperative Ref API (matches React Bits Pro ref spec: open(index), close(), next())
@@ -119,7 +122,15 @@ export const ElasticReel = forwardRef(function ElasticReel(
     e.stopPropagation();
     if (!product || product.stock <= 0) return;
     addToCart(product, 1);
-    navigate('/cart');
+    if (user) {
+      navigate('/checkout');
+    } else {
+      savePendingBuyNow({ product, quantity: 1, size: null });
+      savePostLoginRedirect('/checkout');
+      navigate('/login', {
+        state: { from: { pathname: '/checkout' }, reason: 'buy_now' },
+      });
+    }
   };
 
   if (!items || items.length === 0) return null;

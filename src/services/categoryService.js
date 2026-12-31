@@ -164,14 +164,20 @@ export const categoryService = {
     // 1. Check if category already exists in Supabase (e.g. Traditional Kerala Saree)
     const client = getSupabaseClient();
     try {
-      const { data: existing } = await withTimeout(
-        client
-          .from('categories')
-          .select('*')
-          .or(`name.ilike."${cleanName}",slug.eq."${cleanSlug}"`)
-          .maybeSingle(),
+      // Safe parameterized lookups (avoids PostgREST .or() filter injection via quotes/commas)
+      let existing = null;
+      const bySlug = await withTimeout(
+        client.from('categories').select('*').eq('slug', cleanSlug).maybeSingle(),
         3000
       ).catch(() => ({ data: null }));
+      existing = bySlug?.data || null;
+      if (!existing) {
+        const byName = await withTimeout(
+          client.from('categories').select('*').ilike('name', cleanName).maybeSingle(),
+          3000
+        ).catch(() => ({ data: null }));
+        existing = byName?.data || null;
+      }
 
       if (existing) {
         unmarkDeletedCategory(existing.id, existing.name, existing.slug);
@@ -293,10 +299,6 @@ export const categoryService = {
   async deleteCategory(idOrCategory) {
     const id = typeof idOrCategory === 'object' ? idOrCategory?.id : idOrCategory;
     const local = getLocalCategories();
-    const target =
-      local.find((c) => c.id === id || String(c.id) === String(id)) ||
-      (typeof idOrCategory === 'object' ? idOrCategory : null);
-
     saveDeletedCategoryId(id);
 
     // 1. Delete from Supabase

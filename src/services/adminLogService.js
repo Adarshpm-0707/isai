@@ -65,7 +65,7 @@ export const adminLogService = {
         800
       );
       if (res?.data) dbLogs = res.data;
-    } catch (e) {}
+    } catch {}
 
     let localLogs = [];
     try {
@@ -95,7 +95,7 @@ export const adminLogService = {
     let localAdmins = [];
     try {
       localAdmins = JSON.parse(localStorage.getItem('isai_registered_admins') || '[]');
-    } catch (e) {}
+    } catch {}
 
     const combinedMap = new Map();
 
@@ -181,7 +181,7 @@ export const adminLogService = {
         localAdmins.unshift(newAdminRecord);
       }
       localStorage.setItem('isai_registered_admins', JSON.stringify(localAdmins));
-    } catch (e) {}
+    } catch {}
 
     this.logAction('CREATE_ADMIN', 'profiles', authUserId, { email, name }).catch(() => {});
     return authData || { user: newAdminRecord };
@@ -202,7 +202,7 @@ export const adminLogService = {
         const localAdmins = JSON.parse(localStorage.getItem('isai_registered_admins') || '[]');
         const updated = localAdmins.filter(u => u.id !== userId && u.email?.toLowerCase() !== email?.toLowerCase());
         localStorage.setItem('isai_registered_admins', JSON.stringify(updated));
-      } catch (e) {}
+      } catch {}
 
       this.logAction('DELETE_ADMIN', 'profiles', userId, { email }).catch(() => {});
     } catch (e) {
@@ -233,7 +233,7 @@ export const adminLogService = {
         found.is_active = isActive;
         localStorage.setItem('isai_registered_admins', JSON.stringify(localAdmins));
       }
-    } catch (e) {}
+    } catch {}
 
     this.logAction('TOGGLE_ADMIN_STATUS', 'profiles', userId, { is_active: isActive }).catch(() => {});
     return data;

@@ -147,7 +147,7 @@ export default function TermsConditions() {
               <Truck className="w-5 h-5 text-[#DFC18A]" /> 6. Pan-India Shipping &amp; No Return Policy
             </h2>
             <p>
-              We provide free delivery in up to 7 days within Kerala and up to 14 days outside Kerala across all serviceable pin codes in India. All sales are final — we do not accept returns, exchanges, or refunds once an order is confirmed.
+              Delivery timelines and charges are calculated dynamically based on the destination pin code via our shipping partners. Shipping is free within Kerala; for orders outside Kerala, the applicable delivery charge is calculated by pin code and shown at checkout prior to payment. All sales are final — we do not accept returns, exchanges, or refunds once an order is confirmed.
             </p>
           </section>
 

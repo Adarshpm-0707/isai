@@ -22,7 +22,7 @@ export default function ProductFormSocialLinks({
           Social Media Post Links (Optional)
         </h4>
         <p className="text-[11px] text-[#A1A1AA]">
-          Add Instagram or Facebook post URLs to showcase this saree image in the Home page social gallery.
+          Add an Instagram or Facebook post URL to feature this saree&apos;s clean product photo in the Home page social gallery (no Instagram UI frame).
         </p>
       </div>
 

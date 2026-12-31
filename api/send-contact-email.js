@@ -1,4 +1,10 @@
 import { dispatchOrderEmails, getEmailConfig } from '../server/emailDispatcher.js';
+import {
+  applyCorsHeaders,
+  applySecurityHeaders,
+  checkRateLimit,
+  getClientIp,
+} from '../server/security.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -131,9 +137,8 @@ export async function processContactEmail(body, rootDir = process.cwd()) {
  * Vercel Serverless API handler: /api/send-contact-email
  */
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applyCorsHeaders(req, res, process.cwd());
+  applySecurityHeaders(res, process.cwd());
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -143,12 +148,17 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
+  const ip = getClientIp(req, process.cwd());
+  const rl = checkRateLimit(`contact_email:${ip}`, { maxRequests: 10, windowMs: 60_000 });
+  if (!rl.allowed) {
+    return res.status(429).json({ success: false, error: 'Too many requests. Please wait a minute.' });
+  }
+
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const { statusCode, body: resultBody } = await processContactEmail(body, process.cwd());
     return res.status(statusCode).json(resultBody);
-  } catch (error) {
-    console.error('[API send-contact-email] Error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Unable to send contact enquiry right now.' });
   }
 }

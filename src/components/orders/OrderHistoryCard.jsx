@@ -5,7 +5,6 @@ import Badge from '../reusable/Badge';
 import {
   Clock,
   CreditCard,
-  XCircle,
   Copy,
   Check,
   ExternalLink,
@@ -18,14 +17,13 @@ import {
   Printer,
 } from 'lucide-react';
 import { getItemDetails } from '../../utils/orderHelpers';
+import ShipmentTrackingPanel from './ShipmentTrackingPanel';
 
 export default function OrderHistoryCard({
   order,
   idx,
   copiedId,
   handleCopyId,
-  cancellingId,
-  handleCancel,
   handlePrintInvoice,
 }) {
   const orderId = order.id || order.order_id || `ORD-${idx + 1}`;
@@ -42,11 +40,14 @@ export default function OrderHistoryCard({
 
   let badgeVariant = 'warning';
   const normStatus = (order.status || 'pending').toLowerCase();
-  if (normStatus === 'shipped') badgeVariant = 'gold';
+  if (['confirmed', 'processing', 'shipped', 'out_for_delivery'].includes(normStatus)) {
+    badgeVariant = 'gold';
+  }
   if (normStatus === 'delivered' || normStatus === 'paid') badgeVariant = 'success';
-  if (normStatus === 'cancelled' || normStatus === 'failed') badgeVariant = 'danger';
+  if (['cancelled', 'failed', 'rto_initiated', 'rto_delivered', 'undelivered'].includes(normStatus)) {
+    badgeVariant = 'danger';
+  }
 
-  const isCancelable = ['pending', 'paid', 'confirmed'].includes(normStatus);
   const items = Array.isArray(order.items) ? order.items : [];
   const addr = order.shippingAddress || order.shipping_address || {};
   const totalAmount = Number(
@@ -108,20 +109,9 @@ export default function OrderHistoryCard({
           </div>
         </div>
 
-        {/* Status Badge + Cancel Button */}
+        {/* Status Badge */}
         <div className="flex items-center gap-3">
           <Badge text={order.status || 'Confirmed'} variant={badgeVariant} />
-          {isCancelable && (
-            <button
-              type="button"
-              onClick={() => handleCancel(orderId)}
-              disabled={cancellingId === orderId}
-              className="text-xs text-red-400 hover:text-red-300 underline font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-40"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>{cancellingId === orderId ? 'Cancelling...' : 'Cancel'}</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -300,6 +290,15 @@ export default function OrderHistoryCard({
               </div>
             )}
 
+            <div className="flex justify-between text-[#C7B5A7]">
+              <span>Delivery Charge</span>
+              <span className={Number(order.shipping_fee || 0) > 0 ? 'font-medium text-[#FDF8F4]' : 'font-semibold text-emerald-400'}>
+                {Number(order.shipping_fee || 0) > 0
+                  ? `₹${Number(order.shipping_fee).toLocaleString('en-IN')}`
+                  : 'FREE'}
+              </span>
+            </div>
+
             <div className="flex justify-between items-center text-sm font-bold text-[#FDF8F4] border-t border-[#2C1C16] pt-2 mt-1">
               <span className="uppercase text-xs tracking-wider">Total Paid</span>
               <span className="text-base sm:text-lg text-[#DFC18A] font-bold">
@@ -309,6 +308,9 @@ export default function OrderHistoryCard({
           </div>
         </div>
       </div>
+
+      {/* 3b. Shipment Tracking & Timeline */}
+      <ShipmentTrackingPanel order={order} />
 
       {/* 4. Footer Actions */}
       <div className="px-5 py-3.5 bg-[#140C0A] border-t border-[#2C1C16] flex flex-wrap justify-between items-center gap-3">

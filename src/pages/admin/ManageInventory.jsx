@@ -45,8 +45,8 @@ export default function ManageInventory() {
       {/* Page Header & Global Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <SectionHeading
-          title="Inventory & Stock Ledger"
-          subtitle="Real-time stock monitoring, wholesale cost margin auditing, and rapid variant replenishment"
+          title="Inventory & Stock"
+          subtitle="Check stock counts, update cost prices, and restock quickly."
           align="left"
         />
 

@@ -3,6 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Razorpay from 'razorpay';
 import { readDotEnv } from './emailDispatcher.js';
+import { calculateVerifiedOrderPricing } from './checkoutPricing.js';
+import { isProduction, safeError, safeLog } from './security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,13 +49,37 @@ export async function createRazorpayOrder(payload, rootDir = DEFAULT_ROOT_DIR) {
     };
   }
 
-  const rawAmount = payload?.amount;
-  const amount = Number(rawAmount);
+  let amount = Number(payload?.amount);
+  let verifiedPricing = null;
+
+  // When items are supplied, always recompute payable total strictly server-side
+  if (Array.isArray(payload?.items) && payload.items.length > 0) {
+    try {
+      verifiedPricing = await calculateVerifiedOrderPricing(
+        {
+          items: payload.items,
+          couponCode: payload.coupon_code || payload.couponCode || null,
+          pincode: payload.pincode || payload.shippingAddress?.pincode || '',
+        },
+        rootDir
+      );
+      amount = verifiedPricing.amountPaise;
+    } catch (err) {
+      return {
+        statusCode: err?.status || 400,
+        body: { error: err?.message || 'Unable to verify order pricing.' },
+      };
+    }
+  } else if (isProduction(rootDir)) {
+    return {
+      statusCode: 400,
+      body: { error: 'Order items are required to calculate a verified payment amount.' },
+    };
+  } else {
+    safeLog('Razorpay', 'Dev warning: createRazorpayOrder called without items list.');
+  }
 
   if (
-    rawAmount === undefined ||
-    rawAmount === null ||
-    rawAmount === '' ||
     !Number.isFinite(amount) ||
     !Number.isInteger(amount) ||
     amount < 100
@@ -67,11 +93,11 @@ export async function createRazorpayOrder(payload, rootDir = DEFAULT_ROOT_DIR) {
   }
 
   const currency = String(payload?.currency || 'INR').trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(currency)) {
+  if (currency !== 'INR') {
     return {
       statusCode: 400,
       body: {
-        error: 'Invalid currency code. Expected a 3-letter ISO currency code (e.g. INR).',
+        error: 'Invalid currency code. Only INR payments are supported.',
       },
     };
   }
@@ -96,6 +122,17 @@ export async function createRazorpayOrder(payload, rootDir = DEFAULT_ROOT_DIR) {
         order_id: order.id,
         amount: order.amount,
         currency: order.currency,
+        ...(verifiedPricing
+          ? {
+              pricing: {
+                subtotal: verifiedPricing.subtotal,
+                discount: verifiedPricing.discount,
+                coupon_code: verifiedPricing.couponCode,
+                shipping_fee: verifiedPricing.shippingFee,
+                total: verifiedPricing.totalRupees,
+              },
+            }
+          : {}),
       },
     };
   } catch (err) {
@@ -114,10 +151,13 @@ export async function createRazorpayOrder(payload, rootDir = DEFAULT_ROOT_DIR) {
       rawStatus === 401 ||
       /authentication failed|unauthorized|invalid.*api.*key/i.test(description);
 
+    safeError('Razorpay', `Order creation failed (${rawStatus || 'err'}): ${description}`);
     return {
-      statusCode: isAuthError ? 401 : 500,
+      statusCode: isAuthError ? 401 : 502,
       body: {
-        error: description,
+        error: isAuthError
+          ? 'Payment gateway authentication failed. Please contact support.'
+          : 'Unable to initialize payment right now. Please try again.',
       },
     };
   }

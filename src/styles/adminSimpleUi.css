@@ -1,0 +1,283 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Isai Tarang Admin Pages — Simple, Clean, Responsive UI System
+   Scoped STRICTLY to `.admin-shell main` so the Sidebar, Header, and
+   customer-facing Storefront remain completely untouched.
+   Supports both Dark Mode and Light Mode cleanly.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Base Typography & Calm Reading Flow ── */
+.admin-shell main {
+  font-family: 'Plus Jakarta Sans', 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Remove jarring serif mixing inside admin pages */
+.admin-shell main h1,
+.admin-shell main h2,
+.admin-shell main h3,
+.admin-shell main h4,
+.admin-shell main h5,
+.admin-shell main h6 {
+  font-family: 'Plus Jakarta Sans', 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  letter-spacing: -0.015em;
+}
+
+/* Clean tabular alignment on all prices, quantities, SKUs & KPI numbers */
+.admin-shell main table,
+.admin-shell main .font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quiet down screaming wide tracking on buttons, badges & table headers */
+.admin-shell main button,
+.admin-shell main th,
+.admin-shell main label,
+.admin-shell main .tracking-wider,
+.admin-shell main .tracking-widest {
+  letter-spacing: 0.02em !important;
+}
+
+/* ── 2. Simple Clean Page Headings (removes ornamental dividers in admin) ── */
+.admin-shell main .isai-heading {
+  margin-bottom: 0 !important;
+  gap: 0.25rem;
+}
+
+.admin-shell main .isai-heading > * + * {
+  margin-top: 0.25rem !important;
+}
+
+.admin-shell main .isai-heading-title {
+  font-size: 1.375rem !important;
+  line-height: 1.25 !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+}
+
+@media (min-width: 640px) {
+  .admin-shell main .isai-heading-title {
+    font-size: 1.625rem !important;
+  }
+}
+
+.admin-shell main .isai-heading-subtitle {
+  font-size: 0.8125rem !important;
+  line-height: 1.45 !important;
+  font-weight: 400 !important;
+  max-width: 42rem;
+}
+
+.admin-shell main .isai-heading-divider {
+  display: none !important;
+}
+
+/* ── 3. Clean Flat Cards & Subtle Hairline Borders ── */
+/* Dark Mode: calm slate-obsidian surfaces without harsh gold boxes */
+.admin-shell[data-admin-theme="dark"] main {
+  background-color: #0b0f17 !important;
+  color: #e5e7eb;
+}
+
+.admin-shell[data-admin-theme="dark"] main .bg-\[\#0F131C\] {
+  background-color: #111722 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.04) !important;
+}
+
+.admin-shell[data-admin-theme="dark"] main .bg-\[\#0A0D14\] {
+  background-color: #0e131d !important;
+}
+
+.admin-shell[data-admin-theme="dark"] main .bg-\[\#161B26\] {
+  background-color: #182030 !important;
+}
+
+.admin-shell[data-admin-theme="dark"] main .border-\[\#D4AF37\]\/10,
+.admin-shell[data-admin-theme="dark"] main .border-\[\#D4AF37\]\/15,
+.admin-shell[data-admin-theme="dark"] main .border-\[\#D4AF37\]\/20,
+.admin-shell[data-admin-theme="dark"] main .border-\[\#D4AF37\]\/25,
+.admin-shell[data-admin-theme="dark"] main .border-\[\#D4AF37\]\/30,
+.admin-shell[data-admin-theme="dark"] main .border-\[\#D4AF37\]\/35,
+.admin-shell[data-admin-theme="dark"] main .border-\[\#D4AF37\]\/40 {
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+.admin-shell[data-admin-theme="dark"] main .divide-\[\#D4AF37\]\/15 > :not(:first-child),
+.admin-shell[data-admin-theme="dark"] main .divide-\[\#D4AF37\]\/20 > :not(:first-child) {
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+/* Light Mode: crisp paper-white cards on calm soft stone canvas */
+.admin-shell[data-admin-theme="light"] main {
+  background-color: #f6f4ef !important;
+  color: #1c1917;
+}
+
+.admin-shell[data-admin-theme="light"] main .bg-\[\#0F131C\] {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.05), 0 1px 2px rgba(28, 25, 23, 0.03) !important;
+}
+
+.admin-shell[data-admin-theme="light"] main .bg-\[\#0A0D14\] {
+  background-color: #f8f6f2 !important;
+}
+
+.admin-shell[data-admin-theme="light"] main .bg-\[\#161B26\] {
+  background-color: #f3f0ea !important;
+}
+
+.admin-shell[data-admin-theme="light"] main .border-\[\#D4AF37\]\/10,
+.admin-shell[data-admin-theme="light"] main .border-\[\#D4AF37\]\/15,
+.admin-shell[data-admin-theme="light"] main .border-\[\#D4AF37\]\/20,
+.admin-shell[data-admin-theme="light"] main .border-\[\#D4AF37\]\/25,
+.admin-shell[data-admin-theme="light"] main .border-\[\#D4AF37\]\/30,
+.admin-shell[data-admin-theme="light"] main .border-\[\#D4AF37\]\/35,
+.admin-shell[data-admin-theme="light"] main .border-\[\#D4AF37\]\/40 {
+  border-color: rgba(28, 25, 23, 0.1) !important;
+}
+
+.admin-shell[data-admin-theme="light"] main .divide-\[\#D4AF37\]\/15 > :not(:first-child),
+.admin-shell[data-admin-theme="light"] main .divide-\[\#D4AF37\]\/20 > :not(:first-child) {
+  border-color: rgba(28, 25, 23, 0.08) !important;
+}
+
+/* Remove heavy excessive drop-shadows on cards inside admin pages */
+.admin-shell main .shadow-2xl,
+.admin-shell main .shadow-xl {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14) !important;
+}
+
+.admin-shell[data-admin-theme="light"] main .shadow-2xl,
+.admin-shell[data-admin-theme="light"] main .shadow-xl {
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.06), 0 1px 2px rgba(28, 25, 23, 0.04) !important;
+}
+
+/* Consistent crisp card rounding */
+.admin-shell main .rounded-2xl {
+  border-radius: 0.875rem !important;
+}
+
+/* ── 4. Simple, Friendly Buttons & Form Controls ── */
+.admin-shell main button,
+.admin-shell main a[class*="px-4"],
+.admin-shell main a[class*="px-5"] {
+  border-radius: 0.625rem;
+}
+
+/* Comfortable touch targets on mobile & tablet */
+@media (max-width: 767px) {
+  .admin-shell main button:not([class*="p-1"]):not([class*="p-0"]),
+  .admin-shell main input,
+  .admin-shell main select {
+    min-height: 2.375rem;
+  }
+}
+
+/* Calm focus ring instead of harsh color flash */
+.admin-shell main input:focus,
+.admin-shell main select:focus,
+.admin-shell main textarea:focus {
+  outline: none !important;
+  border-color: #c99a2e !important;
+  box-shadow: 0 0 0 3px rgba(201, 154, 46, 0.18) !important;
+}
+
+/* Primary gold buttons: flat, clean, readable (no loud shiny glow) */
+.admin-shell main .bg-gradient-to-r.from-\[\#D4AF37\] {
+  background-image: none !important;
+  background-color: #d4af37 !important;
+  color: #141008 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14) !important;
+}
+
+.admin-shell main .bg-gradient-to-r.from-\[\#D4AF37\]:hover {
+  background-color: #c49d27 !important;
+}
+
+/* ── 5. Clean, Easy-to-Scan Responsive Tables ── */
+.admin-shell main .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.admin-shell main table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.admin-shell main thead th {
+  font-size: 0.6875rem !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+  white-space: nowrap;
+}
+
+.admin-shell[data-admin-theme="dark"] main thead th {
+  color: #9ca3af !important;
+  background-color: #0e131d !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.admin-shell[data-admin-theme="light"] main thead th {
+  color: #57534e !important;
+  background-color: #f8f6f2 !important;
+  border-bottom: 1px solid rgba(28, 25, 23, 0.09) !important;
+}
+
+.admin-shell main tbody td {
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+  vertical-align: middle;
+}
+
+/* Subtle row hover */
+.admin-shell[data-admin-theme="dark"] main tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.025) !important;
+}
+
+.admin-shell[data-admin-theme="light"] main tbody tr:hover {
+  background-color: #faf8f4 !important;
+}
+
+/* ── 6. Mobile & Tablet Responsive Spacing Helpers ── */
+@media (max-width: 639px) {
+  .admin-shell main {
+    padding: 0.875rem !important;
+  }
+
+  .admin-shell main .space-y-8 > :not(:first-child) {
+    margin-top: 1.25rem !important;
+  }
+
+  .admin-shell main .space-y-6 > :not(:first-child) {
+    margin-top: 1rem !important;
+  }
+
+  /* Ensure header buttons feel balanced and readable on small phones */
+  .admin-shell main button {
+    font-size: 0.75rem;
+  }
+}
+
+/* Fill available screen width evenly across all admin pages (no cramped gaps) */
+.admin-shell main .max-w-7xl,
+.admin-shell main .max-w-6xl,
+.admin-shell main .max-w-5xl {
+  max-width: 100% !important;
+  width: 100%;
+}
+
+/* Better readability for compact text inside tablet & laptop cards */
+@media (min-width: 640px) {
+  .admin-shell main {
+    padding: 1.25rem 1.5rem !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .admin-shell main {
+    padding: 1.5rem 1.75rem !important;
+  }
+}

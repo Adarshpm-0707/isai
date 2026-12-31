@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShoppingBag, Clock, CheckCircle, DollarSign } from 'lucide-react';
+import { ShoppingBag, Clock, CheckCircle, IndianRupee } from 'lucide-react';
 
 export default function OrdersOverviewKpis({ stats }) {
   const { totalOrdersCount, pendingCount, fulfilledCount, totalRevenueSum } = stats;
@@ -50,7 +50,7 @@ export default function OrdersOverviewKpis({ stats }) {
 
       <div className="bg-[#0F131C] border border-[#D4AF37]/35 p-4 sm:p-5 rounded-2xl shadow-xl flex items-center gap-3.5 sm:gap-4">
         <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-[#161B26] border border-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37] shrink-0">
-          <DollarSign className="w-5 h-5 sm:w-6 sm:h-6" />
+          <IndianRupee className="w-5 h-5 sm:w-6 sm:h-6" />
         </div>
         <div className="min-w-0">
           <p className="text-[10px] uppercase tracking-wider font-bold text-[#A1A1AA] truncate">

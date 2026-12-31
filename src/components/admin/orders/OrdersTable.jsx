@@ -1,6 +1,6 @@
 import React from 'react';
 import Badge from '../../reusable/Badge';
-import { Eye, Trash2, Printer, RefreshCw } from 'lucide-react';
+import { Eye, Trash2, Printer, RefreshCw, Loader2 } from 'lucide-react';
 import { getItemDetails, formatPaymentMethod, getOrderPayableExclShipping } from '../../../utils/orderHelpers';
 
 export default function OrdersTable({
@@ -10,23 +10,24 @@ export default function OrdersTable({
   searchQuery = '',
   handleOpenModal,
   handleDeleteOrder,
+  deletingId = null,
   handleQuickStatusChange,
   handlePrintInvoice,
 }) {
   return (
-    <div className="bg-[#0F131C] border border-[#D4AF37]/35 rounded-2xl shadow-2xl overflow-hidden text-[#F5E6BE]">
-      <div className="overflow-x-auto">
+    <div className="w-full bg-[#0F131C] border border-[#D4AF37]/30 rounded-xl overflow-hidden text-[#F5E6BE]">
+      <div className="w-full overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs font-sans">
           <thead>
-            <tr className="border-b border-[#D4AF37]/25 text-[#D4AF37] font-bold uppercase tracking-wider bg-[#0A0D14]">
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6">Order ID</th>
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6">Customer</th>
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6">Date</th>
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 min-w-[180px] sm:min-w-[200px]">Items Purchased</th>
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6">Total Amount</th>
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6">Payment Method</th>
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6">Status</th>
-              <th className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 text-right">Actions</th>
+            <tr className="border-b border-[#D4AF37]/25 text-[#D4AF37] font-semibold uppercase bg-[#0A0D14]">
+              <th className="py-3 px-3">Order ID</th>
+              <th className="py-3 px-2.5">Customer</th>
+              <th className="py-3 px-2.5">Date</th>
+              <th className="py-3 px-2.5">Items Purchased</th>
+              <th className="py-3 px-2.5">Total</th>
+              <th className="py-3 px-2.5">Payment</th>
+              <th className="py-3 px-2.5">Status</th>
+              <th className="py-3 px-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#D4AF37]/15">
@@ -48,13 +49,6 @@ export default function OrdersTable({
               </tr>
             ) : (
               filteredOrders.map((order) => {
-                let badgeVariant = 'warning';
-                if (order.status === 'shipped') badgeVariant = 'gold';
-                if (order.status === 'delivered' || order.status === 'paid')
-                  badgeVariant = 'success';
-                if (order.status === 'cancelled' || order.status === 'failed')
-                  badgeVariant = 'danger';
-
                 const items = Array.isArray(order.items) ? order.items : [];
                 const custName =
                   order.customer_name ||
@@ -63,24 +57,37 @@ export default function OrdersTable({
                   'Customer';
 
                 const paymentInfo = formatPaymentMethod(order);
+                const statusKey = String(order.status || 'pending').toLowerCase();
+                let statusTone = 'border-amber-500/40 bg-amber-950/60 text-amber-300';
+                if (['delivered', 'paid'].includes(statusKey)) {
+                  statusTone = 'border-emerald-500/40 bg-emerald-950/60 text-emerald-300';
+                } else if (['confirmed', 'processing', 'shipped', 'out_for_delivery'].includes(statusKey)) {
+                  statusTone = 'border-[#D4AF37]/40 bg-[#161B26] text-[#DFC18A]';
+                } else if (['cancelled', 'failed', 'rto_initiated', 'rto_delivered', 'undelivered'].includes(statusKey)) {
+                  statusTone = 'border-red-500/40 bg-red-950/60 text-red-300';
+                }
 
+                const rowKey = order.id || order.order_id;
+                const isDeleting = Boolean(deletingId) && (deletingId === order.id || deletingId === order.order_id);
                 return (
-                  <tr key={order.id || order.order_id} className="hover:bg-[#161B26]/60 transition-colors">
-                    <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 font-mono font-bold text-[#FFFFFF] whitespace-nowrap">
+                  <tr key={rowKey} className="hover:bg-[#161B26]/60 transition-colors">
+                    <td className="py-3 px-3 font-mono font-bold text-[#FFFFFF] whitespace-nowrap">
                       {order.order_id || String(order.id || '').slice(0, 12)}
                     </td>
-                    <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 font-semibold text-[#FFFFFF] max-w-[140px] truncate">{custName}</td>
-                    <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 text-[#A1A1AA] whitespace-nowrap">
+                    <td className="py-3 px-2.5 font-semibold text-[#FFFFFF] max-w-[130px] truncate" title={custName}>
+                      {custName}
+                    </td>
+                    <td className="py-3 px-2.5 text-[#A1A1AA] whitespace-nowrap tabular-nums">
                       {new Date(order.created_at || Date.now()).toLocaleDateString('en-IN')}
                     </td>
-                    <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6">
-                      <div className="space-y-1">
+                    <td className="py-3 px-2.5">
+                      <div className="space-y-0.5">
                         {items.slice(0, 2).map((raw, i) => {
                           const item = getItemDetails(raw);
                           return (
-                            <div key={i} className="flex items-center gap-2">
+                            <div key={i} className="flex items-center gap-1.5">
                               <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37] shrink-0" />
-                              <span className="truncate max-w-[150px] sm:max-w-[170px] text-[#FFFFFF] font-medium" title={item.name}>
+                              <span className="truncate max-w-[155px] text-[#FFFFFF] font-medium" title={item.name}>
                                 {item.name}
                               </span>
                               <span className="text-[10px] text-[#A1A1AA] font-bold shrink-0">
@@ -101,12 +108,12 @@ export default function OrdersTable({
                         )}
                       </div>
                     </td>
-                    <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 font-bold text-[#DFC18A] whitespace-nowrap">
+                    <td className="py-3 px-2.5 font-bold text-[#DFC18A] whitespace-nowrap tabular-nums">
                       <div>
                         <span>₹{getOrderPayableExclShipping(order).toLocaleString('en-IN')}</span>
                         {(Number(order.discount || order.discount_amount || 0) > 0 || order.coupon_code) && (
                           <div className="text-[10px] text-emerald-400 font-normal flex items-center gap-1 mt-0.5">
-                            <span className="font-mono bg-emerald-950/80 px-1 py-0.2 rounded border border-emerald-500/30">
+                            <span className="font-mono bg-emerald-950/80 px-1 rounded border border-emerald-500/30">
                               {order.coupon_code || 'COUPON'}
                             </span>
                             <span>(-₹{Number(order.discount || order.discount_amount || 0).toLocaleString('en-IN')})</span>
@@ -114,61 +121,70 @@ export default function OrdersTable({
                         )}
                       </div>
                     </td>
-                    <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 uppercase font-bold text-[10px] whitespace-nowrap">
+                    <td className="py-3 px-2.5 whitespace-nowrap">
                       <Badge text={paymentInfo.label} variant={paymentInfo.variant} />
                     </td>
-                    <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={order.status || 'pending'}
-                          onChange={(e) =>
-                            handleQuickStatusChange
-                              ? handleQuickStatusChange(order, e.target.value)
-                              : null
-                          }
-                          className="bg-[#0A0D14] border border-[#D4AF37]/40 rounded-lg px-2 sm:px-2.5 py-1 sm:py-1.5 text-[10px] sm:text-[11px] font-bold uppercase cursor-pointer text-[#FFFFFF] focus:outline-none focus:border-[#D4AF37]"
-                          title="Change fulfillment status directly"
-                        >
-                          <option value="pending">PENDING</option>
-                          <option value="paid">PAID</option>
-                          <option value="confirmed">CONFIRMED</option>
-                          <option value="processing">PROCESSING</option>
-                          <option value="shipped">SHIPPED</option>
-                          <option value="delivered">DELIVERED</option>
-                          <option value="cancelled">CANCELLED</option>
-                        </select>
-                        <Badge text={order.status || 'pending'} variant={badgeVariant} />
-                      </div>
+                    <td className="py-3 px-2.5 whitespace-nowrap">
+                      <select
+                        value={order.status || 'pending'}
+                        onChange={(e) =>
+                          handleQuickStatusChange
+                            ? handleQuickStatusChange(order, e.target.value)
+                            : null
+                        }
+                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold uppercase cursor-pointer focus:outline-none ${statusTone}`}
+                        title="Change fulfillment status directly"
+                      >
+                        <option value="pending">PENDING</option>
+                        <option value="paid">PAID</option>
+                        <option value="confirmed">CONFIRMED</option>
+                        <option value="processing">PROCESSING</option>
+                        <option value="shipped">SHIPPED</option>
+                        <option value="out_for_delivery">OUT FOR DELIVERY</option>
+                        <option value="delivered">DELIVERED</option>
+                        <option value="undelivered">UNDELIVERED</option>
+                        <option value="rto_initiated">RTO INITIATED</option>
+                        <option value="rto_delivered">RTO DELIVERED</option>
+                        <option value="cancelled">CANCELLED</option>
+                      </select>
                     </td>
-                    <td className="py-3.5 sm:py-4 px-3 sm:px-4 lg:px-6 text-right space-x-1 sm:space-x-1.5 whitespace-nowrap">
-                      {handlePrintInvoice && (
+                    <td className="py-3 px-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {handlePrintInvoice && (
+                          <button
+                            onClick={() => handlePrintInvoice(order)}
+                            className="inline-flex items-center justify-center p-1.5 bg-[#161B26] text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#090B10] border border-[#D4AF37]/30 transition-all rounded-lg cursor-pointer"
+                            title="Print / Download Invoice PDF"
+                            aria-label="Print Invoice"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+
                         <button
-                          onClick={() => handlePrintInvoice(order)}
-                          className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 bg-[#161B26] text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#090B10] border border-[#D4AF37]/35 transition-all rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer shadow-sm"
-                          title="Print / Download Official Invoice PDF"
+                          onClick={() => handleOpenModal(order)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#161B26] text-[#FFFFFF] hover:bg-[#D4AF37] hover:text-[#090B10] border border-[#D4AF37]/30 transition-all rounded-lg text-[11px] font-semibold cursor-pointer"
+                          title="View Order Details & Shiprocket"
                         >
-                          <Printer className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Invoice</span>
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Manage</span>
                         </button>
-                      )}
 
-                      <button
-                        onClick={() => handleOpenModal(order)}
-                        className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 bg-[#161B26] text-[#FFFFFF] hover:bg-[#D4AF37] hover:text-[#090B10] border border-[#D4AF37]/35 transition-all rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer shadow-sm"
-                        title="View Full Order Details, Items & Edit Status"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Manage</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleDeleteOrder(order)}
-                        className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 bg-red-950/60 text-red-300 hover:bg-red-900 border border-red-500/40 transition-all rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer shadow-sm"
-                        title="Delete Order Record"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Delete</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteOrder(order)}
+                          disabled={isDeleting || Boolean(deletingId)}
+                          className="inline-flex items-center justify-center p-1.5 bg-red-950/60 text-red-300 hover:bg-red-900 border border-red-500/40 transition-all rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          title="Delete Order (also cancels on Shiprocket)"
+                          aria-label="Delete Order"
+                        >
+                          {isDeleting ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

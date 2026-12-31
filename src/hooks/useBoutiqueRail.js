@@ -66,8 +66,8 @@ export default function useBoutiqueRail(products = []) {
         k,
         name: MAISON_GARMENTS[k].name,
         price: MAISON_GARMENTS[k].price,
-        formattedPrice: '$690.00',
-        tagPrice: '$690',
+        formattedPrice: formatPrice(MAISON_GARMENTS[k].price),
+        tagPrice: `₹${MAISON_GARMENTS[k].price}`,
         desc: MAISON_GARMENTS[k].desc,
       }));
     }

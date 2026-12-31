@@ -13,6 +13,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import StarRow from './StarRow';
+import DeliveryPincodeChecker from './DeliveryPincodeChecker';
 import {
   InstagramIcon,
   FacebookIcon,
@@ -122,7 +123,8 @@ export default function ProductBuyBox({
       title: 'Shipping & Care',
       content: (
         <ul className="space-y-2 text-xs sm:text-[13px] text-[#C7B5A7] font-light leading-relaxed list-disc pl-4">
-          <li>Free shipping — up to 7 days in Kerala, up to 14 days outside Kerala.</li>
+          <li>PIN-code based delivery calculated live from our Kannur studio — enter your 6-digit PIN code above for estimated delivery days.</li>
+          <li>Free delivery inside Kerala; delivery charges apply outside Kerala based on destination PIN code and are shown at checkout.</li>
           <li>Carefully folded, inspected, and dispatched with care.</li>
           <li>No returns, exchanges, or refunds once an order is confirmed.</li>
           <li>Store wrapped in soft muslin cloth; dry clean only to preserve silk sheen and zari.</li>
@@ -244,7 +246,7 @@ export default function ProductBuyBox({
         </p>
         <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300/95 pt-1">
           <Truck className="w-3.5 h-3.5 text-[#DFC18A] shrink-0" />
-          <span>Free shipping &bull; Up to 7 days (Kerala) &bull; Up to 14 days (Outside Kerala)</span>
+          <span>Free shipping inside Kerala &bull; Delivery charge applies outside Kerala</span>
         </p>
       </div>
 
@@ -391,6 +393,9 @@ export default function ProductBuyBox({
         )}
       </AnimatePresence>
 
+      {/* Live Shiprocket Delivery PIN Code Checker */}
+      <DeliveryPincodeChecker product={product} />
+
       {/* Social Post Links (if attached in Admin) */}
       {(igUrl || fbUrl) && (
         <div className="flex items-center gap-3 text-xs">
@@ -422,19 +427,14 @@ export default function ProductBuyBox({
         </div>
       )}
 
-      {/* Compact 2-Column Trust Row */}
-      <div className="grid grid-cols-2 divide-x divide-[#261712] border border-[#261712] rounded-lg bg-[#140B08]">
-        {[
-          { icon: ShieldCheck, label: 'Pure Silk' },
-          { icon: Truck, label: '7d KL / 14d India' },
-        ].map(({ icon: Icon, label }) => (
-          <div key={label} className="py-3 px-2 flex flex-col items-center text-center gap-1.5">
-            <Icon className="w-4 h-4 text-[#DFC18A]" />
-            <span className="text-[10px] uppercase tracking-[0.14em] text-[#C7B5A7]">
-              {label}
-            </span>
-          </div>
-        ))}
+      {/* Trust Badge */}
+      <div className="border border-[#261712] rounded-lg bg-[#140B08]">
+        <div className="py-3 px-2 flex flex-col items-center text-center gap-1.5">
+          <ShieldCheck className="w-4 h-4 text-[#DFC18A]" />
+          <span className="text-[10px] uppercase tracking-[0.14em] text-[#C7B5A7]">
+            Pure Silk
+          </span>
+        </div>
       </div>
 
       {/* Expandable Craft / Specs / Shipping Accordions */}
